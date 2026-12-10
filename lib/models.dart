@@ -39,6 +39,30 @@ const durusmaTurleri = [
   'Karar',
   'Diğer',
 ];
+const belgeTurleri = [
+  'Dava dilekçesi',
+  'Cevap dilekçesi',
+  'Cevaba cevap / ikinci cevap',
+  'Tensip zaptı',
+  'Ara karar',
+  'Duruşma zaptı',
+  'Bilirkişi raporu',
+  'Gerekçeli karar',
+  'İstinaf (BAM) kararı',
+  'Yargıtay kararı',
+  'Tebligat',
+  'Makbuz',
+  'Diğer',
+];
+const masrafTurleri = [
+  'Harç',
+  'Gider avansı',
+  'Bilirkişi ücreti',
+  'Tebligat / posta',
+  'Yol / konaklama',
+  'Diğer',
+];
+const tahsilatTurleri = ['Vekalet ücreti', 'Masraf avansı'];
 const kisiRolleri = [
   'Müvekkil',
   'Karşı taraf',
@@ -64,6 +88,8 @@ class Dosya {
   String icNo;
   List<String> etiketler;
   bool arsiv;
+  double? ucret; // müvekkille anlaşılan vekalet ücreti
+  List<Taksit> taksitler;
 
   Dosya({
     required this.id,
@@ -81,7 +107,10 @@ class Dosya {
     this.icNo = '',
     List<String>? etiketler,
     this.arsiv = false,
-  }) : muvekkilIds = muvekkilIds ?? [],
+    this.ucret,
+    List<Taksit>? taksitler,
+  }) : taksitler = taksitler ?? [],
+       muvekkilIds = muvekkilIds ?? [],
        karsiTarafIds = karsiTarafIds ?? [],
        etiketler = etiketler ?? [];
 
@@ -101,6 +130,8 @@ class Dosya {
     'icNo': icNo,
     'etiketler': etiketler,
     'arsiv': arsiv,
+    'ucret': ucret,
+    'taksitler': taksitler.map((t) => t.toJson()).toList(),
   };
 
   factory Dosya.fromJson(Map<String, dynamic> j) => Dosya(
@@ -119,6 +150,140 @@ class Dosya {
     icNo: j['icNo'] ?? '',
     etiketler: List<String>.from(j['etiketler'] ?? const []),
     arsiv: j['arsiv'] ?? false,
+    ucret: (j['ucret'] as num?)?.toDouble(),
+    taksitler: ((j['taksitler'] as List?) ?? const [])
+        .map((e) => Taksit.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList(),
+  );
+}
+
+class Taksit {
+  double tutar;
+  DateTime vade;
+  Taksit({required this.tutar, required this.vade});
+  Map<String, dynamic> toJson() => {'tutar': tutar, 'vade': _iso(vade)};
+  factory Taksit.fromJson(Map<String, dynamic> j) =>
+      Taksit(tutar: (j['tutar'] as num).toDouble(), vade: _date(j['vade'])!);
+}
+
+class Belge {
+  String id;
+  String dosyaId;
+  String ad;
+  String tur;
+  DateTime tarih;
+  String dosyaAdi; // uygulama klasöründeki dosya adı
+  int boyut;
+
+  Belge({
+    required this.id,
+    required this.dosyaId,
+    required this.ad,
+    required this.tur,
+    required this.tarih,
+    required this.dosyaAdi,
+    this.boyut = 0,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'dosyaId': dosyaId,
+    'ad': ad,
+    'tur': tur,
+    'tarih': _iso(tarih),
+    'dosyaAdi': dosyaAdi,
+    'boyut': boyut,
+  };
+
+  factory Belge.fromJson(Map<String, dynamic> j) => Belge(
+    id: j['id'],
+    dosyaId: j['dosyaId'],
+    ad: j['ad'] ?? '',
+    tur: j['tur'] ?? 'Diğer',
+    tarih: _date(j['tarih'])!,
+    dosyaAdi: j['dosyaAdi'] ?? '',
+    boyut: j['boyut'] ?? 0,
+  );
+}
+
+class Masraf {
+  String id;
+  String dosyaId;
+  String tur;
+  String aciklama;
+  double tutar;
+  DateTime tarih;
+  String? makbuzId; // Belge id
+  bool muvekkileYansit;
+
+  Masraf({
+    required this.id,
+    required this.dosyaId,
+    this.tur = 'Harç',
+    this.aciklama = '',
+    required this.tutar,
+    required this.tarih,
+    this.makbuzId,
+    this.muvekkileYansit = true,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'dosyaId': dosyaId,
+    'tur': tur,
+    'aciklama': aciklama,
+    'tutar': tutar,
+    'tarih': _iso(tarih),
+    'makbuzId': makbuzId,
+    'muvekkileYansit': muvekkileYansit,
+  };
+
+  factory Masraf.fromJson(Map<String, dynamic> j) => Masraf(
+    id: j['id'],
+    dosyaId: j['dosyaId'],
+    tur: j['tur'] ?? 'Diğer',
+    aciklama: j['aciklama'] ?? '',
+    tutar: (j['tutar'] as num).toDouble(),
+    tarih: _date(j['tarih'])!,
+    makbuzId: j['makbuzId'],
+    muvekkileYansit: j['muvekkileYansit'] ?? true,
+  );
+}
+
+/// Müvekkilden alınan para.
+class Tahsilat {
+  String id;
+  String dosyaId;
+  String tur; // Vekalet ücreti / Masraf avansı
+  double tutar;
+  DateTime tarih;
+  String aciklama;
+
+  Tahsilat({
+    required this.id,
+    required this.dosyaId,
+    this.tur = 'Vekalet ücreti',
+    required this.tutar,
+    required this.tarih,
+    this.aciklama = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'dosyaId': dosyaId,
+    'tur': tur,
+    'tutar': tutar,
+    'tarih': _iso(tarih),
+    'aciklama': aciklama,
+  };
+
+  factory Tahsilat.fromJson(Map<String, dynamic> j) => Tahsilat(
+    id: j['id'],
+    dosyaId: j['dosyaId'],
+    tur: j['tur'] ?? 'Vekalet ücreti',
+    tutar: (j['tutar'] as num).toDouble(),
+    tarih: _date(j['tarih'])!,
+    aciklama: j['aciklama'] ?? '',
   );
 }
 
@@ -172,6 +337,7 @@ class Is {
   String baslik;
   String? dosyaId;
   DateTime? tebligTarihi;
+  DateTime? uetsTarihi; // e-tebligatın UETS'ye ulaştığı gün
   int? sureMiktar;
   String sureBirim; // gün / hafta / ay
   DateTime sonGun;
@@ -183,6 +349,7 @@ class Is {
     required this.baslik,
     this.dosyaId,
     this.tebligTarihi,
+    this.uetsTarihi,
     this.sureMiktar,
     this.sureBirim = 'gün',
     required this.sonGun,
@@ -195,6 +362,7 @@ class Is {
     'baslik': baslik,
     'dosyaId': dosyaId,
     'tebligTarihi': _iso(tebligTarihi),
+    'uetsTarihi': _iso(uetsTarihi),
     'sureMiktar': sureMiktar,
     'sureBirim': sureBirim,
     'sonGun': _iso(sonGun),
@@ -207,6 +375,7 @@ class Is {
     baslik: j['baslik'] ?? '',
     dosyaId: j['dosyaId'],
     tebligTarihi: _date(j['tebligTarihi']),
+    uetsTarihi: _date(j['uetsTarihi']),
     sureMiktar: j['sureMiktar'],
     sureBirim: j['sureBirim'] ?? 'gün',
     sonGun: _date(j['sonGun'])!,

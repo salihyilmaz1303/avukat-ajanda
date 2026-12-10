@@ -25,6 +25,7 @@ class AnaSayfa extends StatelessWidget {
     final yarinki = depo.gunDurusmalari(yarin);
     final isler = depo.bekleyenIsler();
     final geciken = isler.where((i) => kalanGun(i.sonGun) < 0).toList();
+    final ucretler = depo.vadesiYaklasanUcretler();
     final yaklasan = isler.where((i) {
       final k = kalanGun(i.sonGun);
       return k >= 0 && k <= 7;
@@ -61,6 +62,45 @@ class AnaSayfa extends StatelessWidget {
       if (yaklasan.isEmpty) const BosMesaj('Önümüzdeki 7 günde süre yok.'),
       for (final i in yaklasan)
         IsSatiri(i, onTap: () => dosyayiAc(context, i.dosyaId)),
+      if (ucretler.isNotEmpty) ...[
+        const BolumBasligi('Müvekkilden alınacak ödemeler', renk: durusmaRengi),
+        for (final h in ucretler)
+          ListTile(
+            leading: Icon(
+              Icons.payments_outlined,
+              color: kalanGun(h.sonrakiTaksit!.vade) < 0
+                  ? sureRengi
+                  : durusmaRengi,
+            ),
+            title: Text(depo.dosyaBasligi(h.dosya!.id)),
+            subtitle: Text(
+              [
+                depo.muvekkilAdlari(h.dosya!),
+                'Vade ${gunFmt(h.sonrakiTaksit!.vade)}',
+              ].where((e) => e.isNotEmpty).join(' · '),
+            ),
+            trailing: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  tl(h.sonrakiTaksitKalan),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  kalanGunMetni(h.sonrakiTaksit!.vade),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: kalanGun(h.sonrakiTaksit!.vade) < 0
+                        ? sureRengi
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+            onTap: () => dosyayiAc(context, h.dosya!.id),
+          ),
+      ],
       const SizedBox(height: 88),
     ];
 
@@ -99,6 +139,18 @@ class AnaSayfa extends StatelessWidget {
                 Navigator.of(
                   context,
                 ).push(MaterialPageRoute(builder: (_) => const DurusmaFormu()));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.mark_email_unread_outlined),
+              title: const Text('Tebligat geldi (son gün hesapla)'),
+              onTap: () {
+                Navigator.pop(c);
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const IsFormu(tebligat: true),
+                  ),
+                );
               },
             ),
             ListTile(

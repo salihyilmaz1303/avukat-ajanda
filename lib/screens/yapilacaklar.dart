@@ -66,6 +66,13 @@ class _YapilacaklarEkraniState extends State<YapilacaklarEkrani> {
       appBar: AppBar(
         title: const Text('Yapılacaklar / Süreler'),
         actions: [
+          IconButton(
+            tooltip: 'Tebligat geldi',
+            icon: const Icon(Icons.mark_email_unread_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const IsFormu(tebligat: true)),
+            ),
+          ),
           TextButton(
             onPressed: () => setState(() => tamamlananlar = !tamamlananlar),
             child: Text(tamamlananlar ? 'Bekleyenler' : 'Tamamlananlar'),

@@ -1,0 +1,49 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// Yüklenen belgeler uygulamanın kendi klasöründe saklanır.
+class BelgeDeposu {
+  static bool get destekleniyor => !kIsWeb;
+
+  static Future<Directory> _klasor() async {
+    final kok = await getApplicationSupportDirectory();
+    final d = Directory('${kok.path}${Platform.pathSeparator}belgeler');
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  static Future<String> yol(String dosyaAdi) async =>
+      '${(await _klasor()).path}${Platform.pathSeparator}$dosyaAdi';
+
+  static Future<void> yaz(String dosyaAdi, Uint8List veri) async {
+    await File(await yol(dosyaAdi)).writeAsBytes(veri, flush: true);
+  }
+
+  static Future<Uint8List?> oku(String dosyaAdi) async {
+    final f = File(await yol(dosyaAdi));
+    if (!await f.exists()) return null;
+    return f.readAsBytes();
+  }
+
+  static Future<void> sil(String dosyaAdi) async {
+    try {
+      final f = File(await yol(dosyaAdi));
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+  }
+
+  /// Cihazın varsayılan PDF görüntüleyicisiyle açar. Hata mesajı döner.
+  static Future<String?> ac(String dosyaAdi) async {
+    final p = await yol(dosyaAdi);
+    if (!await File(p).exists()) return 'Dosya bu cihazda bulunamadı.';
+    final r = await OpenFilex.open(p);
+    if (r.type == ResultType.done) return null;
+    if (r.type == ResultType.noAppToOpen) {
+      return 'Bu dosyayı açacak bir uygulama bulunamadı.';
+    }
+    return 'Dosya açılamadı: ${r.message}';
+  }
+}

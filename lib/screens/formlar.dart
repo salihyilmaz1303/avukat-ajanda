@@ -694,7 +694,8 @@ class SureBilgisi extends StatelessWidget {
 class IsFormu extends StatefulWidget {
   final Is? is_;
   final String? dosyaId;
-  const IsFormu({super.key, this.is_, this.dosyaId});
+  final bool tebligat;
+  const IsFormu({super.key, this.is_, this.dosyaId, this.tebligat = false});
   @override
   State<IsFormu> createState() => _IsFormuState();
 }
@@ -704,10 +705,25 @@ class _IsFormuState extends State<IsFormu> {
   late final Is i;
   late final TextEditingController baslik, miktar;
   bool elle = false;
+  bool eTebligat = false;
+
+  static const _hazirSureler = [
+    ('Cevap dilekçesi', 2, 'hafta', true),
+    ('Cevaba cevap dilekçesi', 2, 'hafta', true),
+    ('İkinci cevap dilekçesi', 2, 'hafta', true),
+    ('Bilirkişi raporuna itiraz', 2, 'hafta', true),
+    ('İstinaf başvurusu', 2, 'hafta', true),
+    ('İstinafa cevap', 2, 'hafta', true),
+    ('Temyiz başvurusu', 1, 'ay', true),
+    ('Ara karar gereği', 2, 'hafta', true),
+    ('İcra takibine itiraz', 7, 'gün', true),
+    ('İdari dava açma', 60, 'gün', true),
+  ];
 
   @override
   void initState() {
     super.initState();
+    eTebligat = widget.tebligat || widget.is_?.uetsTarihi != null;
     i = widget.is_ != null
         ? Is.fromJson(widget.is_!.toJson())
         : Is(
@@ -739,6 +755,7 @@ class _IsFormuState extends State<IsFormu> {
       ..baslik = baslik.text.trim()
       ..dosyaId = i.dosyaId
       ..tebligTarihi = i.tebligTarihi
+      ..uetsTarihi = eTebligat ? i.uetsTarihi : null
       ..sureMiktar = int.tryParse(miktar.text)
       ..sureBirim = i.sureBirim
       ..sonGun = i.sonGun
@@ -753,7 +770,11 @@ class _IsFormuState extends State<IsFormu> {
     final h = _hesap;
     return FormSayfasi(
       formKey: _key,
-      baslik: widget.is_ == null ? 'Yeni süre / iş' : 'Süre / işi düzenle',
+      baslik: widget.is_ != null
+          ? 'Süre / işi düzenle'
+          : widget.tebligat
+          ? 'Tebligat geldi'
+          : 'Yeni süre / iş',
       kaydet: _kaydet,
       eylemler: [
         if (widget.is_ != null)
@@ -780,20 +801,73 @@ class _IsFormuState extends State<IsFormu> {
           bosOlabilir: true,
           degisti: (v) => setState(() => i.dosyaId = v),
         ),
-        const Text(
-          'Süre hesabı (isteğe bağlı)',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        if (widget.is_ == null)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final h in _hazirSureler)
+                ActionChip(
+                  label: Text('${h.$1} · ${h.$2} ${h.$3}'),
+                  onPressed: () => setState(() {
+                    baslik.text = h.$1;
+                    miktar.text = '${h.$2}';
+                    i.sureBirim = h.$3;
+                    i.kesin = h.$4;
+                    elle = false;
+                    _yenidenHesapla();
+                  }),
+                ),
+            ],
+          ),
+        Text(
+          widget.tebligat ? 'Tebligat ve süre' : 'Süre hesabı (isteğe bağlı)',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        TarihAlani(
-          etiket: 'Tebliğ / başlangıç tarihi',
-          deger: i.tebligTarihi,
-          temizlenebilir: true,
-          degisti: (v) => setState(() {
-            i.tebligTarihi = v;
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Elektronik tebligat (UETS)'),
+          subtitle: const Text(
+            'Tebliğ, UETS\'ye ulaştığı günü izleyen 5. günün sonunda yapılmış sayılır',
+          ),
+          value: eTebligat,
+          onChanged: (v) => setState(() {
+            eTebligat = v;
+            if (v && i.uetsTarihi != null) {
+              i.tebligTarihi = uetsTeblig(i.uetsTarihi!);
+            }
             elle = false;
             _yenidenHesapla();
           }),
         ),
+        if (eTebligat) ...[
+          TarihAlani(
+            etiket: 'UETS\'ye ulaştığı tarih',
+            deger: i.uetsTarihi,
+            temizlenebilir: true,
+            degisti: (v) => setState(() {
+              i.uetsTarihi = v;
+              i.tebligTarihi = v == null ? null : uetsTeblig(v);
+              elle = false;
+              _yenidenHesapla();
+            }),
+          ),
+          if (i.tebligTarihi != null)
+            Text(
+              'Tebliğ tarihi: ${gunFmt(i.tebligTarihi!)} (${gunAdiFmt(i.tebligTarihi!)})',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+        ] else
+          TarihAlani(
+            etiket: 'Tebliğ / başlangıç tarihi',
+            deger: i.tebligTarihi,
+            temizlenebilir: true,
+            degisti: (v) => setState(() {
+              i.tebligTarihi = v;
+              elle = false;
+              _yenidenHesapla();
+            }),
+          ),
         Row(
           children: [
             Expanded(

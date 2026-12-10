@@ -6,6 +6,7 @@ import '../ortak.dart';
 import '../tarih.dart';
 import 'formlar.dart';
 import 'kisiler.dart';
+import 'para.dart';
 
 class DosyaDetay extends StatelessWidget {
   final String dosyaId;
@@ -26,7 +27,7 @@ class DosyaDetay extends StatelessWidget {
     final notlar = depo.dosyaNotlari(d.id);
 
     return DefaultTabController(
-      length: 5,
+      length: 7,
       child: Scaffold(
         appBar: AppBar(
           title: Column(
@@ -95,6 +96,8 @@ class DosyaDetay extends StatelessWidget {
               Tab(
                 text: 'Süreler (${isler.where((i) => !i.tamamlandi).length})',
               ),
+              Tab(text: 'Belgeler (${depo.dosyaBelgeleri(d.id).length})'),
+              const Tab(text: 'Masraf / Ücret'),
               Tab(text: 'Notlar (${notlar.length})'),
               const Tab(text: 'Kişiler'),
             ],
@@ -105,6 +108,8 @@ class DosyaDetay extends StatelessWidget {
             _Genel(d),
             _Durusmalar(d, durusmalar),
             _Sureler(d, isler),
+            BelgelerSekmesi(d),
+            MasraflarSekmesi(d),
             _Notlar(d, notlar),
             _Kisiler(d),
           ],

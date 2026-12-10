@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../bildirim.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import 'kisiler.dart';
@@ -69,6 +70,8 @@ class AyarlarEkrani extends StatelessWidget {
                 context,
               ).push(MaterialPageRoute(builder: (_) => const KisilerEkrani())),
             ),
+          const BolumBasligi('Bildirimler'),
+          const _BildirimAyari(),
           const BolumBasligi('Eşitleme'),
           const ListTile(
             enabled: false,
@@ -82,7 +85,9 @@ class AyarlarEkrani extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.download_outlined),
             title: const Text('Yedeği dosyaya kaydet'),
-            subtitle: const Text('Tüm veriler tek bir dosyada'),
+            subtitle: const Text(
+              'Dosya, duruşma, süre, masraf ve kişiler tek dosyada (yüklenen PDF belgeler hariç)',
+            ),
             onTap: () => _yedekAl(context),
           ),
           ListTile(
@@ -134,7 +139,7 @@ class AyarlarEkrani extends StatelessWidget {
           ),
           const BolumBasligi('Hakkında'),
           const ListTile(
-            title: Text('Avukat Ajanda · prototip 0.1'),
+            title: Text('Avukat Ajanda · prototip 0.2'),
             subtitle: Text(
               'Süre hesabı hafta sonu ve resmi tatilleri atlar, adli tatili uyarır. '
               'Hesap yalnızca öneridir. Dini bayram tarihleri 2026-2027 için girilmiştir.',
@@ -142,6 +147,72 @@ class AyarlarEkrani extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BildirimAyari extends StatefulWidget {
+  const _BildirimAyari();
+  @override
+  State<_BildirimAyari> createState() => _BildirimAyariState();
+}
+
+class _BildirimAyariState extends State<_BildirimAyari> {
+  bool? acik;
+
+  @override
+  void initState() {
+    super.initState();
+    Bildirimler.ornek.acikMi().then((v) {
+      if (mounted) setState(() => acik = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = Bildirimler.ornek;
+    if (!b.destekleniyor) {
+      return const ListTile(
+        enabled: false,
+        leading: Icon(Icons.notifications_off_outlined),
+        title: Text(
+          'Bildirimler yalnızca Windows ve Android uygulamasında çalışır',
+        ),
+      );
+    }
+    return Column(
+      children: [
+        SwitchListTile(
+          secondary: const Icon(Icons.notifications_active_outlined),
+          title: const Text('Süre ve duruşma hatırlatmaları'),
+          subtitle: Text(
+            b.android
+                ? 'Son güne 7 gün kala her sabah 09:00\'da; duruşmadan bir gün önce 18:00\'de ve duruşma sabahı'
+                : 'Uygulama açıkken her gün 09:00\'dan sonra son 7 gündeki süreler için',
+          ),
+          value: acik ?? true,
+          onChanged: (v) async {
+            setState(() => acik = v);
+            await b.acikAyarla(v);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.notification_add_outlined),
+          title: const Text('Deneme bildirimi gönder'),
+          onTap: () async {
+            final ok = await b.deneme(context.depo);
+            if (!ok && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Bildirim gönderilemedi. Bildirim izni verilmiş mi?',
+                  ),
+                ),
+              );
+            }
+          },
+        ),
+      ],
     );
   }
 }

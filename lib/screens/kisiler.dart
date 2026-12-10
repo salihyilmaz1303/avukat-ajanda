@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models.dart';
 import '../ortak.dart';
 import 'formlar.dart';
+import 'para.dart';
 
 Future<void> _ac(BuildContext context, Uri uri) async {
   try {
@@ -199,6 +200,10 @@ class KisiDetay extends StatelessWidget {
             k.baroSicil.isEmpty ? '' : 'Baro sicil: ${k.baroSicil}',
           ),
           satir(Icons.notes, k.not),
+          if (depo.muvekkilHesaplari(k.id).isNotEmpty) ...[
+            const BolumBasligi('Hesap (tüm dosyaları)'),
+            HesapOzeti.toplam(depo.muvekkilHesaplari(k.id)),
+          ],
           BolumBasligi('Dosyaları (${dosyalar.length})'),
           if (dosyalar.isEmpty) const BosMesaj('Bağlı dosya yok.'),
           for (final d in dosyalar)

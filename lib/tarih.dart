@@ -102,3 +102,27 @@ SureSonucu sureHesapla(DateTime teblig, int miktar, String birim) {
   }
   return SureSonucu(son, ham, !ayniGun(son, ham), adliTatilMi(son));
 }
+
+final _para = NumberFormat('#,##0.00', 'tr_TR');
+
+/// 1234.5 -> "1.234,50 TL"
+String tl(double v) => '${_para.format(v)} TL';
+
+/// "1.234,50", "1234,5", "1234.50" gibi girişleri sayıya çevirir.
+double? tutarOku(String metin) {
+  var s = metin.replaceAll(RegExp(r'[^0-9,.\-]'), '');
+  if (s.isEmpty) return null;
+  if (s.contains(',')) {
+    s = s.replaceAll('.', '').replaceAll(',', '.');
+  } else if ('.'.allMatches(s).length > 1) {
+    s = s.replaceAll('.', '');
+  } else if (RegExp(r'\.\d{3}$').hasMatch(s)) {
+    s = s.replaceAll('.', '');
+  }
+  return double.tryParse(s);
+}
+
+/// Elektronik tebligat, UETS'ye ulaştığı günü izleyen 5. günün sonunda
+/// yapılmış sayılır (Tebligat Kanunu m.7/a).
+DateTime uetsTeblig(DateTime ulasma) =>
+    DateTime(ulasma.year, ulasma.month, ulasma.day + 5);

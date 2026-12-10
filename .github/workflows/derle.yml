@@ -79,7 +79,7 @@ jobs:
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
-          & $iscc "/DAppVersion=0.1.${{ github.run_number }}" windows/installer/kurulum.iss
+          & $iscc "/DAppVersion=0.2.${{ github.run_number }}" windows/installer/kurulum.iss
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -96,8 +96,8 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.${{ github.run_number }}
-          name: Avukat Ajanda 0.1.${{ github.run_number }} (prototip)
+          tag_name: v0.2.${{ github.run_number }}
+          name: Avukat Ajanda 0.2.${{ github.run_number }} (prototip)
           body: |
             **Windows:** AvukatAjanda-Kurulum.exe dosyasını indirip çalıştırın. (Kurulum istemezseniz AvukatAjanda-Windows.zip'i bir klasöre açıp AvukatAjanda.exe'yi çalıştırabilirsiniz.)
             **Android:** AvukatAjanda.apk dosyasını telefonda indirip açın; "bilinmeyen kaynaklardan yükleme" izni istenirse verin.

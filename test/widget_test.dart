@@ -1,4 +1,5 @@
 import 'package:avukat_takip/main.dart';
+import 'package:avukat_takip/models.dart';
 import 'package:avukat_takip/store.dart';
 import 'package:avukat_takip/tarih.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,67 @@ void main() {
       final h = sureHesapla(DateTime(2026, 7, 20), 2, 'hafta');
       expect(h.adliTatil, isTrue);
     });
+  });
+
+  test('tutar okuma', () {
+    expect(tutarOku('1.234,50'), 1234.5);
+    expect(tutarOku('1234,5'), 1234.5);
+    expect(tutarOku('1234.50'), 1234.5);
+    expect(tutarOku('12.500'), 12500);
+    expect(tutarOku('1.250.000'), 1250000);
+    expect(tutarOku(''), isNull);
+    expect(tl(1234.5), '1.234,50 TL');
+  });
+
+  test('UETS tebliğ tarihi ulaşmayı izleyen 5. gün', () {
+    expect(uetsTeblig(DateTime(2026, 12, 1)), DateTime(2026, 12, 6));
+  });
+
+  test('ücret ve masraf hesabı', () {
+    final d = Dosya(
+      id: 'd',
+      esasNo: '1',
+      mahkeme: 'm',
+      ucret: 30000,
+      taksitler: [
+        Taksit(tutar: 10000, vade: DateTime(2020, 1, 1)),
+        Taksit(tutar: 10000, vade: DateTime(2020, 2, 1)),
+        Taksit(tutar: 10000, vade: DateTime(2999, 1, 1)),
+      ],
+    );
+    final h = DosyaHesabi(
+      d,
+      [
+        Masraf(id: 'a', dosyaId: 'd', tutar: 1000, tarih: DateTime(2020)),
+        Masraf(id: 'b', dosyaId: 'd', tutar: 500, tarih: DateTime(2020)),
+        Masraf(
+          id: 'c',
+          dosyaId: 'd',
+          tutar: 99,
+          tarih: DateTime(2020),
+          muvekkileYansit: false,
+        ),
+      ],
+      [
+        Tahsilat(id: 'x', dosyaId: 'd', tutar: 15000, tarih: DateTime(2020)),
+        Tahsilat(
+          id: 'y',
+          dosyaId: 'd',
+          tur: 'Masraf avansı',
+          tutar: 600,
+          tarih: DateTime(2020),
+        ),
+      ],
+    );
+    expect(h.istenecekMasraf, 900);
+    expect(h.kalanUcret, 15000);
+    expect(h.toplamAlacak, 15900);
+    final t = h.taksitDurumlari;
+    expect(t[0].durum, TaksitDurumu.odendi);
+    expect(t[1].durum, TaksitDurumu.gecikti);
+    expect(t[1].kalan, 5000);
+    expect(t[2].durum, TaksitDurumu.bekliyor);
+    expect(h.sonrakiTaksit, d.taksitler[1]);
   });
 
   test('yedek alma ve geri yükleme veriyi korur', () async {
@@ -75,7 +137,14 @@ void main() {
       await tester.tap(find.text('2026/412 E.').first);
       await tester.pumpAndSettle();
       expect(find.text('Genel'), findsOneWidget);
-      for (final t in ['Duruşmalar', 'Süreler', 'Notlar', 'Kişiler']) {
+      for (final t in [
+        'Duruşmalar',
+        'Süreler',
+        'Belgeler',
+        'Masraf / Ücret',
+        'Notlar',
+        'Kişiler',
+      ]) {
         await tester.tap(find.textContaining(t).last);
         await tester.pumpAndSettle();
       }

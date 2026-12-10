@@ -2,10 +2,13 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'bildirim.dart';
 import 'ortak.dart';
 import 'screens/ana_sayfa.dart';
 import 'screens/ayarlar.dart';
+import 'screens/dosya_detay.dart';
 import 'screens/dosyalar.dart';
+import 'screens/formlar.dart';
 import 'screens/kisiler.dart';
 import 'screens/takvim.dart';
 import 'screens/yapilacaklar.dart';
@@ -18,6 +21,33 @@ Future<void> main() async {
   final depo = Depo();
   await depo.yukle();
   runApp(AvukatAjanda(depo: depo));
+  final b = Bildirimler.ornek;
+  b.dokunuldu = (p) => bildirimAc(depo, p);
+  await b.baslat(depo);
+  final ilk = b.baslangicPayload;
+  if (ilk != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => bildirimAc(depo, ilk));
+  }
+}
+
+final gezgin = GlobalKey<NavigatorState>();
+
+/// Bildirime dokununca ilgili ekranı açar.
+void bildirimAc(Depo depo, String payload) {
+  final nav = gezgin.currentState;
+  if (nav == null) return;
+  final ayr = payload.indexOf(':');
+  final tur = ayr < 0 ? payload : payload.substring(0, ayr);
+  final id = ayr < 0 ? '' : payload.substring(ayr + 1);
+  if (tur == 'is') {
+    final i = depo.isler.where((x) => x.id == id).firstOrNull;
+    if (i == null) return;
+    nav.push(MaterialPageRoute(builder: (_) => IsFormu(is_: i)));
+  } else if (tur == 'dosya' && depo.dosya(id) != null) {
+    nav.push(MaterialPageRoute(builder: (_) => DosyaDetay(dosyaId: id)));
+  } else if (tur == 'yapilacaklar') {
+    nav.push(MaterialPageRoute(builder: (_) => const YapilacaklarEkrani()));
+  }
 }
 
 class AvukatAjanda extends StatelessWidget {
@@ -30,6 +60,7 @@ class AvukatAjanda extends StatelessWidget {
       depo: depo,
       child: MaterialApp(
         title: 'Avukat Ajanda',
+        navigatorKey: gezgin,
         debugShowCheckedModeBanner: false,
         locale: const Locale('tr', 'TR'),
         supportedLocales: const [Locale('tr', 'TR')],

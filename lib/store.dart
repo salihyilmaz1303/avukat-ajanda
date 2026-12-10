@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import 'belge_deposu.dart';
 import 'models.dart';
 import 'tarih.dart';
 
@@ -18,6 +19,9 @@ class Depo extends ChangeNotifier {
   final List<Is> isler = [];
   final List<Kisi> kisiler = [];
   final List<Not> notlar = [];
+  final List<Belge> belgeler = [];
+  final List<Masraf> masraflar = [];
+  final List<Tahsilat> tahsilatlar = [];
   DateTime? sonKayit;
 
   SharedPreferences? _prefs;
@@ -44,6 +48,9 @@ class Depo extends ChangeNotifier {
     'isler': isler.map((e) => e.toJson()).toList(),
     'kisiler': kisiler.map((e) => e.toJson()).toList(),
     'notlar': notlar.map((e) => e.toJson()).toList(),
+    'belgeler': belgeler.map((e) => e.toJson()).toList(),
+    'masraflar': masraflar.map((e) => e.toJson()).toList(),
+    'tahsilatlar': tahsilatlar.map((e) => e.toJson()).toList(),
   };
 
   String jsonMetni() => const JsonEncoder.withIndent('  ').convert(toJson());
@@ -60,6 +67,9 @@ class Depo extends ChangeNotifier {
     final i = oku('isler', Is.fromJson);
     final k = oku('kisiler', Kisi.fromJson);
     final n = oku('notlar', Not.fromJson);
+    final b = oku('belgeler', Belge.fromJson);
+    final m = oku('masraflar', Masraf.fromJson);
+    final t = oku('tahsilatlar', Tahsilat.fromJson);
     dosyalar
       ..clear()
       ..addAll(d);
@@ -75,6 +85,15 @@ class Depo extends ChangeNotifier {
     notlar
       ..clear()
       ..addAll(n);
+    belgeler
+      ..clear()
+      ..addAll(b);
+    masraflar
+      ..clear()
+      ..addAll(m);
+    tahsilatlar
+      ..clear()
+      ..addAll(t);
     if (kaydet) {
       _kaydet();
     } else {
@@ -156,6 +175,83 @@ class Depo extends ChangeNotifier {
       .toList();
 
   // ---- Değişiklikler ----
+  Belge? belge(String? id) =>
+      id == null ? null : belgeler.where((b) => b.id == id).firstOrNull;
+
+  List<Belge> dosyaBelgeleri(String dosyaId) =>
+      belgeler.where((b) => b.dosyaId == dosyaId).toList()
+        ..sort((a, b) => b.tarih.compareTo(a.tarih));
+
+  List<Masraf> dosyaMasraflari(String dosyaId) =>
+      masraflar.where((m) => m.dosyaId == dosyaId).toList()
+        ..sort((a, b) => b.tarih.compareTo(a.tarih));
+
+  List<Tahsilat> dosyaTahsilatlari(String dosyaId) =>
+      tahsilatlar.where((t) => t.dosyaId == dosyaId).toList()
+        ..sort((a, b) => b.tarih.compareTo(a.tarih));
+
+  DosyaHesabi hesap(String dosyaId) => DosyaHesabi(
+    dosya(dosyaId),
+    dosyaMasraflari(dosyaId),
+    dosyaTahsilatlari(dosyaId),
+  );
+
+  /// Bir müvekkilin tüm dosyalarındaki hesapların toplamı.
+  List<DosyaHesabi> muvekkilHesaplari(String kisiId) => dosyalar
+      .where((d) => d.muvekkilIds.contains(kisiId))
+      .map((d) => hesap(d.id))
+      .toList();
+
+  /// Vadesi geçmiş ya da 7 gün içinde gelecek ücret taksitleri olan dosyalar.
+  List<DosyaHesabi> vadesiYaklasanUcretler() =>
+      dosyalar
+          .where((d) => !d.arsiv && d.taksitler.isNotEmpty)
+          .map((d) => hesap(d.id))
+          .where(
+            (h) =>
+                h.sonrakiTaksit != null && kalanGun(h.sonrakiTaksit!.vade) <= 7,
+          )
+          .toList()
+        ..sort(
+          (a, b) => a.sonrakiTaksit!.vade.compareTo(b.sonrakiTaksit!.vade),
+        );
+
+  void belgeKaydet(Belge b) {
+    if (!belgeler.any((x) => x.id == b.id)) belgeler.add(b);
+    _kaydet();
+  }
+
+  void belgeSil(String id) {
+    final b = belge(id);
+    if (b == null) return;
+    belgeler.remove(b);
+    for (final m in masraflar) {
+      if (m.makbuzId == id) m.makbuzId = null;
+    }
+    BelgeDeposu.sil(b.dosyaAdi);
+    _kaydet();
+  }
+
+  void masrafKaydet(Masraf m) {
+    if (!masraflar.any((x) => x.id == m.id)) masraflar.add(m);
+    _kaydet();
+  }
+
+  void masrafSil(String id) {
+    masraflar.removeWhere((m) => m.id == id);
+    _kaydet();
+  }
+
+  void tahsilatKaydet(Tahsilat t) {
+    if (!tahsilatlar.any((x) => x.id == t.id)) tahsilatlar.add(t);
+    _kaydet();
+  }
+
+  void tahsilatSil(String id) {
+    tahsilatlar.removeWhere((t) => t.id == id);
+    _kaydet();
+  }
+
   void dosyaKaydet(Dosya d) {
     if (!dosyalar.any((x) => x.id == d.id)) dosyalar.add(d);
     _kaydet();
@@ -166,6 +262,12 @@ class Depo extends ChangeNotifier {
     durusmalar.removeWhere((d) => d.dosyaId == id);
     isler.removeWhere((i) => i.dosyaId == id);
     notlar.removeWhere((n) => n.dosyaId == id);
+    for (final b in belgeler.where((b) => b.dosyaId == id)) {
+      BelgeDeposu.sil(b.dosyaAdi);
+    }
+    belgeler.removeWhere((b) => b.dosyaId == id);
+    masraflar.removeWhere((m) => m.dosyaId == id);
+    tahsilatlar.removeWhere((t) => t.dosyaId == id);
     _kaydet();
   }
 
@@ -220,6 +322,12 @@ class Depo extends ChangeNotifier {
     isler.clear();
     kisiler.clear();
     notlar.clear();
+    for (final b in belgeler) {
+      BelgeDeposu.sil(b.dosyaAdi);
+    }
+    belgeler.clear();
+    masraflar.clear();
+    tahsilatlar.clear();
     _kaydet();
   }
 
@@ -392,6 +500,92 @@ class Depo extends ChangeNotifier {
       Is(id: yeniId(), baslik: 'Baro aidatını öde', sonGun: g(9)),
     ]);
 
+    d1
+      ..ucret = 60000
+      ..taksitler = [
+        Taksit(tutar: 20000, vade: g(-150)),
+        Taksit(tutar: 20000, vade: g(-30)),
+        Taksit(tutar: 20000, vade: g(5)),
+      ];
+    d2
+      ..ucret = 45000
+      ..taksitler = [
+        Taksit(tutar: 15000, vade: g(-380)),
+        Taksit(tutar: 30000, vade: g(-2)),
+      ];
+    masraflar.addAll([
+      Masraf(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tur: 'Harç',
+        aciklama: 'Başvuru ve peşin harç',
+        tutar: 4520.40,
+        tarih: g(-200),
+      ),
+      Masraf(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tur: 'Gider avansı',
+        aciklama: 'Tebligat ve gider avansı',
+        tutar: 1850,
+        tarih: g(-200),
+      ),
+      Masraf(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tur: 'Bilirkişi ücreti',
+        aciklama: 'Bilirkişi ücreti avansı',
+        tutar: 7500,
+        tarih: g(-60),
+      ),
+      Masraf(
+        id: yeniId(),
+        dosyaId: d2.id,
+        tur: 'Harç',
+        aciklama: 'Başvuru harcı',
+        tutar: 615.40,
+        tarih: g(-400),
+      ),
+      Masraf(
+        id: yeniId(),
+        dosyaId: d2.id,
+        tur: 'Yol / konaklama',
+        aciklama: 'Keşif için yol',
+        tutar: 900,
+        tarih: g(-20),
+      ),
+    ]);
+    tahsilatlar.addAll([
+      Tahsilat(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tur: 'Vekalet ücreti',
+        tutar: 20000,
+        tarih: g(-150),
+      ),
+      Tahsilat(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tur: 'Vekalet ücreti',
+        tutar: 10000,
+        tarih: g(-25),
+      ),
+      Tahsilat(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tur: 'Masraf avansı',
+        tutar: 8000,
+        tarih: g(-200),
+      ),
+      Tahsilat(
+        id: yeniId(),
+        dosyaId: d2.id,
+        tur: 'Vekalet ücreti',
+        tutar: 15000,
+        tarih: g(-380),
+      ),
+    ]);
+
     notlar.addAll([
       Not(
         id: yeniId(),
@@ -409,4 +603,80 @@ class Depo extends ChangeNotifier {
     ]);
     _kaydet();
   }
+}
+
+enum TaksitDurumu { odendi, kismen, bekliyor, gecikti }
+
+class TaksitSatiri {
+  final Taksit taksit;
+  final double odenen;
+  final TaksitDurumu durum;
+  TaksitSatiri(this.taksit, this.odenen, this.durum);
+  double get kalan => taksit.tutar - odenen;
+}
+
+/// Bir dosyanın para hesabı: masraflar, alınanlar, kalan alacak.
+class DosyaHesabi {
+  final Dosya? dosya;
+  final List<Masraf> masraflar;
+  final List<Tahsilat> tahsilatlar;
+  DosyaHesabi(this.dosya, this.masraflar, this.tahsilatlar);
+
+  double _top(Iterable<double> l) => l.fold(0.0, (a, b) => a + b);
+
+  double get toplamMasraf => _top(masraflar.map((m) => m.tutar));
+  double get yansitilanMasraf =>
+      _top(masraflar.where((m) => m.muvekkileYansit).map((m) => m.tutar));
+  double get alinanAvans => _top(
+    tahsilatlar.where((t) => t.tur == 'Masraf avansı').map((t) => t.tutar),
+  );
+
+  /// Müvekkilden istenecek masraf (avans fazlaysa 0).
+  double get istenecekMasraf =>
+      (yansitilanMasraf - alinanAvans).clamp(0, double.infinity).toDouble();
+  double get avansFazlasi =>
+      (alinanAvans - yansitilanMasraf).clamp(0, double.infinity).toDouble();
+
+  double get ucret => dosya?.ucret ?? 0;
+  double get alinanUcret => _top(
+    tahsilatlar.where((t) => t.tur == 'Vekalet ücreti').map((t) => t.tutar),
+  );
+  double get kalanUcret =>
+      (ucret - alinanUcret).clamp(0, double.infinity).toDouble();
+
+  double get toplamAlacak => istenecekMasraf + kalanUcret;
+
+  List<TaksitSatiri> get taksitDurumlari {
+    final l = [...?dosya?.taksitler]..sort((a, b) => a.vade.compareTo(b.vade));
+    var kalan = alinanUcret;
+    final bugun = gunBasi(DateTime.now());
+    return l.map((t) {
+      final odenen = kalan >= t.tutar ? t.tutar : (kalan > 0 ? kalan : 0.0);
+      kalan -= odenen;
+      final TaksitDurumu durum;
+      if (odenen >= t.tutar - 0.009) {
+        durum = TaksitDurumu.odendi;
+      } else if (t.vade.isBefore(bugun)) {
+        durum = TaksitDurumu.gecikti;
+      } else if (odenen > 0) {
+        durum = TaksitDurumu.kismen;
+      } else {
+        durum = TaksitDurumu.bekliyor;
+      }
+      return TaksitSatiri(t, odenen, durum);
+    }).toList();
+  }
+
+  /// Henüz tamamı alınmamış ilk taksit.
+  Taksit? get sonrakiTaksit => taksitDurumlari
+      .where((s) => s.durum != TaksitDurumu.odendi)
+      .firstOrNull
+      ?.taksit;
+
+  double get sonrakiTaksitKalan =>
+      taksitDurumlari
+          .where((s) => s.durum != TaksitDurumu.odendi)
+          .firstOrNull
+          ?.kalan ??
+      0;
 }
