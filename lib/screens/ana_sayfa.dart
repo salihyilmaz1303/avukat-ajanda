@@ -1,0 +1,229 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../ortak.dart';
+import '../tarih.dart';
+import 'formlar.dart';
+
+class AnaSayfa extends StatelessWidget {
+  const AnaSayfa({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final depo = context.depo;
+    final bugun = gunBasi(DateTime.now());
+    final yarin = DateTime(bugun.year, bugun.month, bugun.day + 1);
+    final bekleyen = depo
+        .sonucBekleyenler()
+        .where(
+          (d) => !ayniGun(d.tarih, bugun) || d.tarih.isBefore(DateTime.now()),
+        )
+        .toList();
+    final bugunku = depo
+        .gunDurusmalari(bugun)
+        .where((d) => !bekleyen.contains(d))
+        .toList();
+    final yarinki = depo.gunDurusmalari(yarin);
+    final isler = depo.bekleyenIsler();
+    final geciken = isler.where((i) => kalanGun(i.sonGun) < 0).toList();
+    final yaklasan = isler.where((i) {
+      final k = kalanGun(i.sonGun);
+      return k >= 0 && k <= 7;
+    }).toList();
+
+    final ana = <Widget>[
+      if (depo.bos) _BosBaslangic(),
+      if (bekleyen.isNotEmpty) ...[
+        const BolumBasligi('Sonuç girilmedi', renk: sureRengi),
+        for (final d in bekleyen)
+          DurusmaSatiri(
+            d,
+            tarihGoster: true,
+            trailing: FilledButton.tonal(
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => SonucFormu(durusma: d))),
+              child: const Text('Sonuç gir'),
+            ),
+          ),
+      ],
+      BolumBasligi('Bugün · ${uzunFmt(bugun)}', renk: durusmaRengi),
+      if (bugunku.isEmpty) const BosMesaj('Bugün duruşma yok.'),
+      for (final d in bugunku) DurusmaSatiri(d),
+      const BolumBasligi('Yarın'),
+      if (yarinki.isEmpty) const BosMesaj('Yarın duruşma yok.'),
+      for (final d in yarinki) DurusmaSatiri(d),
+      if (geciken.isNotEmpty) ...[
+        const BolumBasligi('Geciken işler', renk: sureRengi),
+        for (final i in geciken)
+          IsSatiri(i, onTap: () => dosyayiAc(context, i.dosyaId)),
+      ],
+      const BolumBasligi('Son günü yaklaşan süreler (7 gün)', renk: isRengi),
+      if (yaklasan.isEmpty) const BosMesaj('Önümüzdeki 7 günde süre yok.'),
+      for (final i in yaklasan)
+        IsSatiri(i, onTap: () => dosyayiAc(context, i.dosyaId)),
+      const SizedBox(height: 88),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Bugün')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _hizliEkle(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Ekle'),
+      ),
+      body: context.genis
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 3, child: ListView(children: ana)),
+                const VerticalDivider(width: 1),
+                const SizedBox(width: 360, child: _HaftalikOzet()),
+              ],
+            )
+          : ListView(children: ana),
+    );
+  }
+
+  void _hizliEkle(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.event),
+              title: const Text('Duruşma'),
+              onTap: () {
+                Navigator.pop(c);
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const DurusmaFormu()));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.timer_outlined),
+              title: const Text('Süre / yapılacak iş'),
+              onTap: () {
+                Navigator.pop(c);
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const IsFormu()));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.create_new_folder_outlined),
+              title: const Text('Dosya'),
+              onTap: () {
+                Navigator.pop(c);
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const DosyaFormu()));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BosBaslangic extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.all(16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Hoş geldiniz', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text(
+              'Henüz kayıt yok. Uygulamayı denemek için örnek dosyalar yükleyebilir '
+              'ya da doğrudan kendi dosyanızı ekleyebilirsiniz. Örnek verileri '
+              'daha sonra Ayarlar\'dan silebilirsiniz.',
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: () => context.depo.ornekVeriYukle(),
+                  child: const Text('Örnek verilerle dene'),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute(builder: (_) => const DosyaFormu())),
+                  child: const Text('İlk dosyamı ekle'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HaftalikOzet extends StatelessWidget {
+  const _HaftalikOzet();
+  @override
+  Widget build(BuildContext context) {
+    final depo = context.depo;
+    final bugun = gunBasi(DateTime.now());
+    return ListView(
+      children: [
+        const BolumBasligi('Bu hafta'),
+        for (var i = 0; i < 7; i++)
+          Builder(
+            builder: (context) {
+              final g = DateTime(bugun.year, bugun.month, bugun.day + i);
+              final du = depo.gunDurusmalari(g);
+              final is_ = depo
+                  .gunIsleri(g)
+                  .where((x) => !x.tamamlandi)
+                  .toList();
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${gunAdiFmt(g)}, ${gunFmt(g)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: isGunuMu(g) ? null : Colors.grey,
+                      ),
+                    ),
+                    if (du.isEmpty && is_.isEmpty)
+                      const Text('—', style: TextStyle(color: Colors.grey)),
+                    for (final d in du)
+                      InkWell(
+                        onTap: () => dosyayiAc(context, d.dosyaId),
+                        child: Text(
+                          '• ${saatFmt(d.tarih)} ${depo.dosyaBasligi(d.dosyaId)}',
+                          style: const TextStyle(color: durusmaRengi),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    for (final x in is_)
+                      Text(
+                        '• Son gün: ${x.baslik}',
+                        style: TextStyle(color: isRenk(x)),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,147 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../ortak.dart';
+import '../tarih.dart';
+import 'kisiler.dart';
+
+class AyarlarEkrani extends StatelessWidget {
+  const AyarlarEkrani({super.key});
+
+  void _mesaj(BuildContext context, String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _yedekAl(BuildContext context) async {
+    final depo = context.depo;
+    final ad =
+        'avukat-ajanda-yedek-${DateTime.now().toIso8601String().substring(0, 10)}.json';
+    try {
+      final sonuc = await FilePicker.saveFile(
+        dialogTitle: 'Yedeği kaydet',
+        fileName: ad,
+        bytes: utf8.encode(depo.jsonMetni()),
+        mimeType: 'application/json',
+      );
+      if (sonuc != null && context.mounted) {
+        _mesaj(context, 'Yedek kaydedildi.');
+      }
+    } catch (e) {
+      if (context.mounted) _mesaj(context, 'Yedek kaydedilemedi: $e');
+    }
+  }
+
+  Future<void> _geriYukle(BuildContext context) async {
+    final depo = context.depo;
+    try {
+      final f = await FilePicker.pickFile(dialogTitle: 'Yedek dosyasını seçin');
+      if (f == null || !context.mounted) return;
+      if (!await onayla(
+        context,
+        'Yedekteki veriler mevcut verilerin yerine geçecek. Devam edilsin mi?',
+        evet: 'Geri yükle',
+      )) {
+        return;
+      }
+      final metin = utf8.decode(await f.readAsBytes());
+      depo.jsondanYukle(metin);
+      if (context.mounted) _mesaj(context, 'Yedek geri yüklendi.');
+    } catch (e) {
+      if (context.mounted) {
+        _mesaj(context, 'Bu dosya okunamadı. Doğru yedek dosyası mı?');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final depo = context.depo;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ayarlar')),
+      body: ListView(
+        children: [
+          if (!context.genis)
+            ListTile(
+              leading: const Icon(Icons.contacts_outlined),
+              title: const Text('Kişiler'),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const KisilerEkrani())),
+            ),
+          const BolumBasligi('Eşitleme'),
+          const ListTile(
+            enabled: false,
+            leading: Icon(Icons.cloud_sync_outlined),
+            title: Text('Google Drive ile eşitle'),
+            subtitle: Text(
+              'Sonraki sürümde. Şimdilik veriler bu cihazda saklanıyor.',
+            ),
+          ),
+          const BolumBasligi('Yedek'),
+          ListTile(
+            leading: const Icon(Icons.download_outlined),
+            title: const Text('Yedeği dosyaya kaydet'),
+            subtitle: const Text('Tüm veriler tek bir dosyada'),
+            onTap: () => _yedekAl(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.upload_outlined),
+            title: const Text('Yedekten geri yükle'),
+            subtitle: const Text(
+              'Başka cihazdaki yedeği buraya aktarmak için de kullanılabilir',
+            ),
+            onTap: () => _geriYukle(context),
+          ),
+          const BolumBasligi('Veri'),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(
+              '${depo.dosyalar.length} dosya, ${depo.durusmalar.length} duruşma, '
+              '${depo.isler.length} iş, ${depo.kisiler.length} kişi',
+            ),
+            subtitle: depo.sonKayit == null
+                ? null
+                : Text('Son kayıt: ${gunSaatFmt(depo.sonKayit!)}'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.science_outlined),
+            title: const Text('Örnek verileri ekle'),
+            onTap: () {
+              depo.ornekVeriYukle();
+              _mesaj(context, 'Örnek veriler eklendi.');
+            },
+          ),
+          ListTile(
+            leading: const Icon(
+              Icons.delete_forever_outlined,
+              color: sureRengi,
+            ),
+            title: const Text(
+              'Tüm verileri sil',
+              style: TextStyle(color: sureRengi),
+            ),
+            onTap: () async {
+              if (await onayla(
+                    context,
+                    'Bu cihazdaki tüm dosya, duruşma, iş ve kişiler silinecek. Emin misiniz?',
+                  ) &&
+                  context.mounted) {
+                depo.hepsiniSil();
+                _mesaj(context, 'Tüm veriler silindi.');
+              }
+            },
+          ),
+          const BolumBasligi('Hakkında'),
+          const ListTile(
+            title: Text('Avukat Ajanda · prototip 0.1'),
+            subtitle: Text(
+              'Süre hesabı hafta sonu ve resmi tatilleri atlar, adli tatili uyarır. '
+              'Hesap yalnızca öneridir. Dini bayram tarihleri 2026-2027 için girilmiştir.',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

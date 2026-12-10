@@ -1,0 +1,107 @@
+name: Derle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: "3.50.2"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: İmza anahtarını hazırla
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "İmza anahtarı yok, hata ayıklama imzası kullanılacak"; exit 0; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
+          cat > android/key.properties <<PROPS
+          storeFile=upload.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=avukat
+          PROPS
+      - run: flutter build apk --release --build-number=${{ github.run_number }}
+      - run: cp build/app/outputs/flutter-apk/app-release.apk AvukatAjanda.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: AvukatAjanda.apk
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter build windows --release --build-number=${{ github.run_number }}
+      - name: Taşınabilir zip
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath AvukatAjanda-Windows.zip
+      - name: Kurulum dosyası (Inno Setup)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=0.1.${{ github.run_number }}" windows/installer/kurulum.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            AvukatAjanda-Windows.zip
+            AvukatAjanda-Kurulum.exe
+
+  yayinla:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: Avukat Ajanda 0.1.${{ github.run_number }} (prototip)
+          body: |
+            **Windows:** AvukatAjanda-Kurulum.exe dosyasını indirip çalıştırın. (Kurulum istemezseniz AvukatAjanda-Windows.zip'i bir klasöre açıp AvukatAjanda.exe'yi çalıştırabilirsiniz.)
+            **Android:** AvukatAjanda.apk dosyasını telefonda indirip açın; "bilinmeyen kaynaklardan yükleme" izni istenirse verin.
+          files: |
+            AvukatAjanda.apk
+            AvukatAjanda-Windows.zip
+            AvukatAjanda-Kurulum.exe

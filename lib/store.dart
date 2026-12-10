@@ -1,0 +1,412 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+
+import 'models.dart';
+import 'tarih.dart';
+
+const _anahtar = 'avukat_ajanda_veri_v1';
+const _uuid = Uuid();
+String yeniId() => _uuid.v4();
+
+/// Uygulamanın tüm verisi. Değişiklikte cihaza kaydedilir.
+class Depo extends ChangeNotifier {
+  final List<Dosya> dosyalar = [];
+  final List<Durusma> durusmalar = [];
+  final List<Is> isler = [];
+  final List<Kisi> kisiler = [];
+  final List<Not> notlar = [];
+  DateTime? sonKayit;
+
+  SharedPreferences? _prefs;
+
+  Future<void> yukle() async {
+    _prefs = await SharedPreferences.getInstance();
+    final ham = _prefs!.getString(_anahtar);
+    if (ham != null) {
+      jsondanYukle(ham, kaydet: false);
+    }
+  }
+
+  bool get bos =>
+      dosyalar.isEmpty &&
+      durusmalar.isEmpty &&
+      isler.isEmpty &&
+      kisiler.isEmpty;
+
+  Map<String, dynamic> toJson() => {
+    'surum': 1,
+    'kayitZamani': DateTime.now().toIso8601String(),
+    'dosyalar': dosyalar.map((e) => e.toJson()).toList(),
+    'durusmalar': durusmalar.map((e) => e.toJson()).toList(),
+    'isler': isler.map((e) => e.toJson()).toList(),
+    'kisiler': kisiler.map((e) => e.toJson()).toList(),
+    'notlar': notlar.map((e) => e.toJson()).toList(),
+  };
+
+  String jsonMetni() => const JsonEncoder.withIndent('  ').convert(toJson());
+
+  /// Yedekten geri yükleme. Hatalı dosyada istisna fırlatır, mevcut veri bozulmaz.
+  void jsondanYukle(String metin, {bool kaydet = true}) {
+    final j = jsonDecode(metin) as Map<String, dynamic>;
+    List<T> oku<T>(String k, T Function(Map<String, dynamic>) f) =>
+        ((j[k] as List?) ?? const [])
+            .map((e) => f(Map<String, dynamic>.from(e as Map)))
+            .toList();
+    final d = oku('dosyalar', Dosya.fromJson);
+    final du = oku('durusmalar', Durusma.fromJson);
+    final i = oku('isler', Is.fromJson);
+    final k = oku('kisiler', Kisi.fromJson);
+    final n = oku('notlar', Not.fromJson);
+    dosyalar
+      ..clear()
+      ..addAll(d);
+    durusmalar
+      ..clear()
+      ..addAll(du);
+    isler
+      ..clear()
+      ..addAll(i);
+    kisiler
+      ..clear()
+      ..addAll(k);
+    notlar
+      ..clear()
+      ..addAll(n);
+    if (kaydet) {
+      _kaydet();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  Future<void> _kaydet() async {
+    sonKayit = DateTime.now();
+    notifyListeners();
+    await _prefs?.setString(_anahtar, jsonEncode(toJson()));
+  }
+
+  void degisti() => _kaydet();
+
+  // ---- Sorgular ----
+  Dosya? dosya(String? id) =>
+      id == null ? null : dosyalar.where((d) => d.id == id).firstOrNull;
+  Kisi? kisi(String? id) =>
+      id == null ? null : kisiler.where((k) => k.id == id).firstOrNull;
+
+  String dosyaBasligi(String? id) {
+    final d = dosya(id);
+    if (d == null) return 'Dosyasız';
+    return '${d.mahkeme} ${d.esasNo}';
+  }
+
+  String muvekkilAdlari(Dosya d) =>
+      d.muvekkilIds.map((id) => kisi(id)?.ad).whereType<String>().join(', ');
+
+  List<Durusma> dosyaDurusmalari(String dosyaId) =>
+      durusmalar.where((d) => d.dosyaId == dosyaId).toList()
+        ..sort((a, b) => a.tarih.compareTo(b.tarih));
+
+  List<Is> dosyaIsleri(String dosyaId) =>
+      isler.where((i) => i.dosyaId == dosyaId).toList()
+        ..sort((a, b) => a.sonGun.compareTo(b.sonGun));
+
+  List<Not> dosyaNotlari(String dosyaId) =>
+      notlar.where((n) => n.dosyaId == dosyaId).toList()..sort((a, b) {
+        if (a.sabit != b.sabit) return a.sabit ? -1 : 1;
+        return b.tarih.compareTo(a.tarih);
+      });
+
+  Durusma? sonrakiDurusma(String dosyaId) {
+    final bugun = gunBasi(DateTime.now());
+    return dosyaDurusmalari(dosyaId)
+        .where((d) => !d.tamamlandi && !d.tarih.isBefore(bugun))
+        .firstOrNull;
+  }
+
+  List<Durusma> gunDurusmalari(DateTime gun) =>
+      durusmalar.where((d) => ayniGun(d.tarih, gun)).toList()
+        ..sort((a, b) => a.tarih.compareTo(b.tarih));
+
+  List<Is> gunIsleri(DateTime gun) =>
+      isler.where((i) => ayniGun(i.sonGun, gun)).toList();
+
+  /// Saati geçmiş ama sonucu girilmemiş duruşmalar.
+  List<Durusma> sonucBekleyenler() {
+    final simdi = DateTime.now();
+    return durusmalar
+        .where((d) => !d.tamamlandi && d.tarih.isBefore(simdi))
+        .toList()
+      ..sort((a, b) => a.tarih.compareTo(b.tarih));
+  }
+
+  List<Is> bekleyenIsler() =>
+      isler.where((i) => !i.tamamlandi).toList()
+        ..sort((a, b) => a.sonGun.compareTo(b.sonGun));
+
+  List<Dosya> kisininDosyalari(String kisiId) => dosyalar
+      .where(
+        (d) =>
+            d.muvekkilIds.contains(kisiId) ||
+            d.karsiTarafIds.contains(kisiId) ||
+            d.karsiVekilId == kisiId,
+      )
+      .toList();
+
+  // ---- Değişiklikler ----
+  void dosyaKaydet(Dosya d) {
+    if (!dosyalar.any((x) => x.id == d.id)) dosyalar.add(d);
+    _kaydet();
+  }
+
+  void dosyaSil(String id) {
+    dosyalar.removeWhere((d) => d.id == id);
+    durusmalar.removeWhere((d) => d.dosyaId == id);
+    isler.removeWhere((i) => i.dosyaId == id);
+    notlar.removeWhere((n) => n.dosyaId == id);
+    _kaydet();
+  }
+
+  void durusmaKaydet(Durusma d) {
+    if (!durusmalar.any((x) => x.id == d.id)) durusmalar.add(d);
+    _kaydet();
+  }
+
+  void durusmaSil(String id) {
+    durusmalar.removeWhere((d) => d.id == id);
+    _kaydet();
+  }
+
+  void isKaydet(Is i) {
+    if (!isler.any((x) => x.id == i.id)) isler.add(i);
+    _kaydet();
+  }
+
+  void isSil(String id) {
+    isler.removeWhere((i) => i.id == id);
+    _kaydet();
+  }
+
+  void kisiKaydet(Kisi k) {
+    if (!kisiler.any((x) => x.id == k.id)) kisiler.add(k);
+    _kaydet();
+  }
+
+  void kisiSil(String id) {
+    kisiler.removeWhere((k) => k.id == id);
+    for (final d in dosyalar) {
+      d.muvekkilIds.remove(id);
+      d.karsiTarafIds.remove(id);
+      if (d.karsiVekilId == id) d.karsiVekilId = null;
+    }
+    _kaydet();
+  }
+
+  void notKaydet(Not n) {
+    if (!notlar.any((x) => x.id == n.id)) notlar.add(n);
+    _kaydet();
+  }
+
+  void notSil(String id) {
+    notlar.removeWhere((n) => n.id == id);
+    _kaydet();
+  }
+
+  void hepsiniSil() {
+    dosyalar.clear();
+    durusmalar.clear();
+    isler.clear();
+    kisiler.clear();
+    notlar.clear();
+    _kaydet();
+  }
+
+  /// Denemek için örnek veri (tarihler bugüne göre).
+  void ornekVeriYukle() {
+    final b = gunBasi(DateTime.now());
+    DateTime g(int gun, [int saat = 0, int dk = 0]) =>
+        DateTime(b.year, b.month, b.day + gun, saat, dk);
+
+    final k1 = Kisi(
+      id: yeniId(),
+      ad: 'Ayşe Demir',
+      telefon: '0532 000 00 01',
+      eposta: 'ayse@example.com',
+    );
+    final k2 = Kisi(
+      id: yeniId(),
+      ad: 'Yıldız İnşaat A.Ş.',
+      tuzel: true,
+      telefon: '0212 000 00 02',
+    );
+    final k3 = Kisi(id: yeniId(), ad: 'Mehmet Kaya', rol: 'Karşı taraf');
+    final k4 = Kisi(
+      id: yeniId(),
+      ad: 'Av. Zeynep Arslan',
+      rol: 'Avukat',
+      baroSicil: '12345',
+      telefon: '0533 000 00 03',
+    );
+    final k5 = Kisi(id: yeniId(), ad: 'Ali Çelik', telefon: '0544 000 00 04');
+    kisiler.addAll([k1, k2, k3, k4, k5]);
+
+    final d1 = Dosya(
+      id: yeniId(),
+      esasNo: '2026/412 E.',
+      mahkeme: 'İstanbul 5. Asliye Hukuk Mahkemesi',
+      konu: 'Alacak',
+      muvekkilIds: [k1.id],
+      karsiTarafIds: [k3.id],
+      karsiVekilId: k4.id,
+      acilisTarihi: g(-200),
+      davaDegeri: 250000,
+      icNo: 'B-101',
+      etiketler: ['öncelikli'],
+    );
+    final d2 = Dosya(
+      id: yeniId(),
+      esasNo: '2025/1187 E.',
+      mahkeme: 'İstanbul 12. İş Mahkemesi',
+      konu: 'İşe iade',
+      muvekkilIds: [k5.id],
+      karsiTarafIds: [k2.id],
+      acilisTarihi: g(-400),
+      icNo: 'B-087',
+    );
+    final d3 = Dosya(
+      id: yeniId(),
+      esasNo: '2026/77 E.',
+      mahkeme: 'İstanbul Anadolu 3. Asliye Ceza Mahkemesi',
+      tur: 'Ceza',
+      konu: 'Dolandırıcılık',
+      muvekkilIds: [k1.id],
+      muvekkilSifati: 'Katılan',
+      acilisTarihi: g(-90),
+      icNo: 'B-115',
+    );
+    final d4 = Dosya(
+      id: yeniId(),
+      esasNo: '2026/3301 Esas',
+      mahkeme: 'İstanbul 8. İcra Dairesi',
+      tur: 'İcra',
+      konu: 'Kira alacağı',
+      muvekkilIds: [k2.id],
+      muvekkilSifati: 'Alacaklı',
+      karsiTarafIds: [k3.id],
+      acilisTarihi: g(-30),
+    );
+    final d5 = Dosya(
+      id: yeniId(),
+      esasNo: '2024/955 E.',
+      mahkeme: 'İstanbul 2. Asliye Ticaret Mahkemesi',
+      konu: 'Tazminat',
+      muvekkilIds: [k2.id],
+      muvekkilSifati: 'Davalı',
+      durum: 'İstinafta',
+      acilisTarihi: g(-700),
+    );
+    dosyalar.addAll([d1, d2, d3, d4, d5]);
+
+    durusmalar.addAll([
+      Durusma(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tarih: g(0, 10, 30),
+        salon: 'Çağlayan B Blok 4. kat',
+        tur: 'Tahkikat',
+      ),
+      Durusma(
+        id: yeniId(),
+        dosyaId: d3.id,
+        tarih: g(0, 14, 0),
+        salon: 'Kartal Adliyesi',
+        tur: 'Tahkikat',
+      ),
+      Durusma(
+        id: yeniId(),
+        dosyaId: d2.id,
+        tarih: g(1, 9, 40),
+        eDurusma: true,
+        tur: 'Bilirkişi',
+      ),
+      Durusma(
+        id: yeniId(),
+        dosyaId: d2.id,
+        tarih: g(-3, 11, 0),
+        tur: 'Ön inceleme',
+      ),
+      Durusma(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tarih: g(-60, 10, 0),
+        tur: 'Ön inceleme',
+        sonuc: 'Tanık listesi için 2 hafta kesin süre verildi.',
+        tamamlandi: true,
+      ),
+      Durusma(id: yeniId(), dosyaId: d3.id, tarih: g(12, 11, 15), tur: 'Karar'),
+      Durusma(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tarih: g(35, 10, 30),
+        tur: 'Tahkikat',
+      ),
+    ]);
+
+    isler.addAll([
+      Is(
+        id: yeniId(),
+        baslik: 'Bilirkişi raporuna itiraz',
+        dosyaId: d2.id,
+        tebligTarihi: g(-12),
+        sureMiktar: 2,
+        sureBirim: 'hafta',
+        sonGun: g(2),
+        kesin: true,
+      ),
+      Is(
+        id: yeniId(),
+        baslik: 'İstinaf cevap dilekçesi',
+        dosyaId: d5.id,
+        tebligTarihi: g(-10),
+        sureMiktar: 2,
+        sureBirim: 'hafta',
+        sonGun: g(4),
+        kesin: true,
+      ),
+      Is(
+        id: yeniId(),
+        baslik: 'Müvekkile duruşma özeti gönder',
+        dosyaId: d1.id,
+        sonGun: g(-1),
+      ),
+      Is(
+        id: yeniId(),
+        baslik: 'Tanık listesi sun',
+        dosyaId: d1.id,
+        sonGun: g(-46),
+        kesin: true,
+        tamamlandi: true,
+      ),
+      Is(id: yeniId(), baslik: 'Baro aidatını öde', sonGun: g(9)),
+    ]);
+
+    notlar.addAll([
+      Not(
+        id: yeniId(),
+        dosyaId: d1.id,
+        tarih: g(-60),
+        metin: 'Karşı taraf vekili sulh için görüşmek istiyor.',
+        sabit: true,
+      ),
+      Not(
+        id: yeniId(),
+        dosyaId: d2.id,
+        tarih: g(-5),
+        metin: 'Bilirkişi raporu müvekkil aleyhine; itiraz noktaları: fazla mesai hesabı.',
+      ),
+    ]);
+    _kaydet();
+  }
+}
