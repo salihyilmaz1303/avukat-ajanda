@@ -802,23 +802,25 @@ class _IsFormuState extends State<IsFormu> {
           degisti: (v) => setState(() => i.dosyaId = v),
         ),
         if (widget.is_ == null)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final h in _hazirSureler)
-                ActionChip(
-                  label: Text('${h.$1} · ${h.$2} ${h.$3}'),
-                  onPressed: () => setState(() {
-                    baslik.text = h.$1;
-                    miktar.text = '${h.$2}';
-                    i.sureBirim = h.$3;
-                    i.kesin = h.$4;
-                    elle = false;
-                    _yenidenHesapla();
-                  }),
-                ),
-            ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 6,
+              children: [
+                for (final h in _hazirSureler)
+                  ActionChip(
+                    label: Text('${h.$1} · ${h.$2} ${h.$3}'),
+                    onPressed: () => setState(() {
+                      baslik.text = h.$1;
+                      miktar.text = '${h.$2}';
+                      i.sureBirim = h.$3;
+                      i.kesin = h.$4;
+                      elle = false;
+                      _yenidenHesapla();
+                    }),
+                  ),
+              ],
+            ),
           ),
         Text(
           widget.tebligat ? 'Tebligat ve süre' : 'Süre hesabı (isteğe bağlı)',

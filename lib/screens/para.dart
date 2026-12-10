@@ -441,7 +441,10 @@ class MasraflarSekmesi extends StatelessWidget {
                   ),
                 Text(
                   tl(m.tutar),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
                 ),
               ],
             ),
@@ -471,6 +474,7 @@ class MasraflarSekmesi extends StatelessWidget {
               tl(t.tutar),
               style: const TextStyle(
                 fontWeight: FontWeight.w600,
+                fontSize: 14,
                 color: Colors.green,
               ),
             ),
