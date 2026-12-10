@@ -85,6 +85,7 @@ void main() {
 
   testWidgets('sonuç gir yeni duruşma oluşturur', (tester) async {
     await ac(tester, const Size(1280, 900));
+    final once = find.text('Sonuç gir').evaluate().length;
     await tester.tap(find.text('Sonuç gir').first);
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -93,6 +94,6 @@ void main() {
     );
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
-    expect(find.text('Sonuç girilmedi'), findsNothing);
+    expect(find.text('Sonuç gir').evaluate().length, once - 1);
   });
 }
