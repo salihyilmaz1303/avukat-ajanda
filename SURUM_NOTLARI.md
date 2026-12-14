@@ -1,0 +1,3 @@
+- Daha renkli görünüm: renkli menü, ana sayfada özet kutuları, renkli bölüm başlıkları
+- Otomatik güncelleme: açılışta yeni sürüm varsa sorar; "Güncelle", "Sonra" veya "Bu sürümü atla"
+- Ayarlar'da "Güncellemeleri denetle" ve kurulu sürüm bilgisi

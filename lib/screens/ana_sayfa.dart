@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ortak.dart';
 import '../tarih.dart';
+import '../tema.dart';
 import 'formlar.dart';
 
 class AnaSayfa extends StatelessWidget {
@@ -31,8 +32,52 @@ class AnaSayfa extends StatelessWidget {
       return k >= 0 && k <= 7;
     }).toList();
 
+    final alacak = depo.dosyalar
+        .where((d) => !d.arsiv)
+        .fold(0.0, (t, d) => t + depo.hesap(d.id).toplamAlacak);
+    final ozet = [
+      OzetKutusu(
+        baslik: 'Bugünkü duruşma',
+        deger: '${depo.gunDurusmalari(bugun).length}',
+        ikon: Icons.gavel,
+        renk: Renkler.morMavi,
+      ),
+      OzetKutusu(
+        baslik: 'Yaklaşan süre (7 gün)',
+        deger: '${yaklasan.length}',
+        ikon: Icons.timer_outlined,
+        renk: Renkler.turuncu,
+      ),
+      OzetKutusu(
+        baslik: 'Geciken iş',
+        deger: '${geciken.length}',
+        ikon: Icons.warning_amber_rounded,
+        renk: geciken.isEmpty ? Renkler.yesil : Renkler.kirmizi,
+      ),
+      OzetKutusu(
+        baslik: 'Müvekkillerden alacak',
+        deger: tl(alacak),
+        ikon: Icons.account_balance_wallet_outlined,
+        renk: Renkler.turkuaz,
+      ),
+    ];
     final ana = <Widget>[
       if (depo.bos) _BosBaslangic(),
+      if (!depo.bos)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final sutun = c.maxWidth >= 700 ? 4 : 2;
+              final en = (c.maxWidth - 10 * (sutun - 1)) / sutun;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [for (final o in ozet) SizedBox(width: en, child: o)],
+              );
+            },
+          ),
+        ),
       if (bekleyen.isNotEmpty) ...[
         const BolumBasligi('Sonuç girilmedi', renk: sureRengi),
         for (final d in bekleyen)

@@ -200,15 +200,25 @@ class BolumBasligi extends StatelessWidget {
   const BolumBasligi(this.metin, {super.key, this.renk, this.sag});
   @override
   Widget build(BuildContext context) {
+    final r = renk ?? const Color(0xFF3F51B5);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
+      padding: const EdgeInsets.fromLTRB(16, 18, 8, 6),
       child: Row(
         children: [
+          Container(
+            width: 4,
+            height: 18,
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: r,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
           Expanded(
             child: Text(
               metin,
               style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: renk, fontWeight: FontWeight.bold),
+                  ?.copyWith(color: r, fontWeight: FontWeight.w800),
             ),
           ),
           ?sag,

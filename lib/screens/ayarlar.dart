@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../bildirim.dart';
+import '../guncelleme.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import 'kisiler.dart';
@@ -70,6 +71,8 @@ class AyarlarEkrani extends StatelessWidget {
                 context,
               ).push(MaterialPageRoute(builder: (_) => const KisilerEkrani())),
             ),
+          const BolumBasligi('Güncelleme'),
+          const _GuncellemeAyari(),
           const BolumBasligi('Bildirimler'),
           const _BildirimAyari(),
           const BolumBasligi('Eşitleme'),
@@ -139,7 +142,7 @@ class AyarlarEkrani extends StatelessWidget {
           ),
           const BolumBasligi('Hakkında'),
           const ListTile(
-            title: Text('Avukat Ajanda · prototip 0.2'),
+            title: Text('Avukat Ajanda'),
             subtitle: Text(
               'Süre hesabı hafta sonu ve resmi tatilleri atlar, adli tatili uyarır. '
               'Hesap yalnızca öneridir. Dini bayram tarihleri 2026-2027 için girilmiştir.',
@@ -213,6 +216,76 @@ class _BildirimAyariState extends State<_BildirimAyari> {
           },
         ),
       ],
+    );
+  }
+}
+
+class _GuncellemeAyari extends StatefulWidget {
+  const _GuncellemeAyari();
+  @override
+  State<_GuncellemeAyari> createState() => _GuncellemeAyariState();
+}
+
+class _GuncellemeAyariState extends State<_GuncellemeAyari> {
+  String surum = '';
+  bool bakiliyor = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Guncelleme.mevcutSurum()
+        .then((v) {
+          if (mounted) setState(() => surum = v);
+        })
+        .catchError((_) {});
+  }
+
+  Future<void> _denetle() async {
+    setState(() => bakiliyor = true);
+    try {
+      final s = await Guncelleme.denetle(elle: true);
+      if (!mounted) return;
+      if (s == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('En güncel sürümü kullanıyorsunuz.')),
+        );
+      } else {
+        await Guncelleme.sor(context, s);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Güncelleme sunucusuna ulaşılamadı. İnternet bağlantınızı kontrol edin.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => bakiliyor = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: const Icon(Icons.system_update_outlined),
+      title: const Text('Güncellemeleri denetle'),
+      subtitle: Text(
+        surum.isEmpty
+            ? 'Uygulama her açılışta yeni sürüm olup olmadığına bakar'
+            : 'Kurulu sürüm: $surum · her açılışta denetlenir',
+      ),
+      trailing: bakiliyor
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : null,
+      enabled: Guncelleme.destekleniyor && !bakiliyor,
+      onTap: _denetle,
     );
   }
 }

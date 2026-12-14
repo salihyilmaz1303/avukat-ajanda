@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'bildirim.dart';
+import 'guncelleme.dart';
 import 'ortak.dart';
 import 'screens/ana_sayfa.dart';
 import 'screens/ayarlar.dart';
@@ -13,6 +14,7 @@ import 'screens/kisiler.dart';
 import 'screens/takvim.dart';
 import 'screens/yapilacaklar.dart';
 import 'store.dart';
+import 'tema.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -65,10 +67,7 @@ class AvukatAjanda extends StatelessWidget {
         locale: const Locale('tr', 'TR'),
         supportedLocales: const [Locale('tr', 'TR')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1F3A5F)),
-          useMaterial3: true,
-        ),
+        theme: uygulamaTemasi(),
         home: const Kabuk(),
       ),
     );
@@ -113,37 +112,71 @@ class _KabukState extends State<Kabuk> {
   int secili = 0;
 
   @override
+  void initState() {
+    super.initState();
+    if (Guncelleme.destekleniyor) {
+      Future.delayed(const Duration(seconds: 2), () {
+        if (mounted) Guncelleme.acilistaDenetle(context);
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final genis = context.genis;
     if (genis) {
       return Scaffold(
         body: Row(
           children: [
-            NavigationRail(
-              extended: MediaQuery.sizeOf(context).width >= 1100,
-              selectedIndex: secili,
-              onDestinationSelected: (i) => setState(() => secili = i),
-              labelType: MediaQuery.sizeOf(context).width >= 1100
-                  ? NavigationRailLabelType.none
-                  : NavigationRailLabelType.all,
-              leading: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Icon(
-                  Icons.balance,
-                  size: 32,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-              destinations: [
-                for (final h in _hedefler)
-                  NavigationRailDestination(
-                    icon: Icon(h.ikon),
-                    selectedIcon: Icon(h.seciliIkon),
-                    label: Text(h.ad),
+            DecoratedBox(
+              decoration: const BoxDecoration(gradient: Renkler.railGradyan),
+              child: NavigationRail(
+                extended: MediaQuery.sizeOf(context).width >= 1100,
+                selectedIndex: secili,
+                onDestinationSelected: (i) => setState(() => secili = i),
+                labelType: MediaQuery.sizeOf(context).width >= 1100
+                    ? NavigationRailLabelType.none
+                    : NavigationRailLabelType.all,
+                leading: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.balance,
+                          size: 30,
+                          color: Colors.white,
+                        ),
+                      ),
+                      if (MediaQuery.sizeOf(context).width >= 1100) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Avukat Ajanda',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-              ],
+                ),
+                destinations: [
+                  for (final h in _hedefler)
+                    NavigationRailDestination(
+                      icon: Icon(h.ikon),
+                      selectedIcon: Icon(h.seciliIkon),
+                      label: Text(h.ad),
+                    ),
+                ],
+              ),
             ),
-            const VerticalDivider(width: 1),
             Expanded(child: _hedefler[secili].ekran),
           ],
         ),
@@ -155,13 +188,17 @@ class _KabukState extends State<Kabuk> {
     return Scaffold(
       body: _hedefler[mobil[idx]].ekran,
       bottomNavigationBar: NavigationBar(
+        indicatorColor: Renkler.menu[mobil[idx]].withValues(alpha: 0.18),
         selectedIndex: idx,
         onDestinationSelected: (i) => setState(() => secili = mobil[i]),
         destinations: [
           for (final i in mobil)
             NavigationDestination(
-              icon: Icon(_hedefler[i].ikon),
-              selectedIcon: Icon(_hedefler[i].seciliIkon),
+              icon: Icon(_hedefler[i].ikon, color: Renkler.menu[i]),
+              selectedIcon: Icon(
+                _hedefler[i].seciliIkon,
+                color: Renkler.menu[i],
+              ),
               label: i == 5 ? 'Diğer' : _hedefler[i].ad,
             ),
         ],

@@ -34,4 +34,4 @@ Name: "{group}\Avukat Ajanda"; Filename: "{app}\AvukatAjanda.exe"
 Name: "{autodesktop}\Avukat Ajanda"; Filename: "{app}\AvukatAjanda.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\AvukatAjanda.exe"; Description: "{cm:LaunchProgram,Avukat Ajanda}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\AvukatAjanda.exe"; Description: "{cm:LaunchProgram,Avukat Ajanda}"; Flags: nowait postinstall

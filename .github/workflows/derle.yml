@@ -52,7 +52,7 @@ jobs:
           keyPassword=$KEYSTORE_PASSWORD
           keyAlias=avukat
           PROPS
-      - run: flutter build apk --release --build-number=${{ github.run_number }}
+      - run: flutter build apk --release --build-name=0.3.${{ github.run_number }} --build-number=${{ github.run_number }}
       - run: cp build/app/outputs/flutter-apk/app-release.apk AvukatAjanda.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -69,7 +69,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - run: flutter build windows --release --build-number=${{ github.run_number }}
+      - run: flutter build windows --release --build-name=0.3.${{ github.run_number }} --build-number=${{ github.run_number }}
       - name: Taşınabilir zip
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath AvukatAjanda-Windows.zip
@@ -79,7 +79,7 @@ jobs:
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
-          & $iscc "/DAppVersion=0.2.${{ github.run_number }}" windows/installer/kurulum.iss
+          & $iscc "/DAppVersion=0.3.${{ github.run_number }}" windows/installer/kurulum.iss
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -91,16 +91,18 @@ jobs:
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: SURUM_NOTLARI.md
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.${{ github.run_number }}
-          name: Avukat Ajanda 0.2.${{ github.run_number }} (prototip)
-          body: |
-            **Windows:** AvukatAjanda-Kurulum.exe dosyasını indirip çalıştırın. (Kurulum istemezseniz AvukatAjanda-Windows.zip'i bir klasöre açıp AvukatAjanda.exe'yi çalıştırabilirsiniz.)
-            **Android:** AvukatAjanda.apk dosyasını telefonda indirip açın; "bilinmeyen kaynaklardan yükleme" izni istenirse verin.
+          tag_name: v0.3.${{ github.run_number }}
+          name: Avukat Ajanda 0.3.${{ github.run_number }}
+          body_path: SURUM_NOTLARI.md
           files: |
             AvukatAjanda.apk
             AvukatAjanda-Windows.zip

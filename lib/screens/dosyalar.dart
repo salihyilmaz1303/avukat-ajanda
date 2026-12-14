@@ -188,55 +188,62 @@ class _Kart extends StatelessWidget {
     final sonraki = depo.sonrakiDurusma(d.id);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
         onTap: () => dosyayiAc(context, d.id),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      d.esasNo,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                  DurumEtiketi(d.durum),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(d.mahkeme),
-              const SizedBox(height: 4),
-              Text(
-                [
-                  depo.muvekkilAdlari(d),
-                  d.konu,
-                ].where((e) => e.isNotEmpty).join(' · '),
-                style: const TextStyle(color: Colors.black54),
-              ),
-              if (sonraki != null) ...[
-                const SizedBox(height: 6),
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: durumRengi(d.durum), width: 5),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(
                   children: [
-                    const Icon(Icons.event, size: 16, color: durusmaRengi),
-                    const SizedBox(width: 4),
-                    Flexible(
+                    Expanded(
                       child: Text(
-                        '${gunSaatFmt(sonraki.tarih)} · ${kalanGunMetni(sonraki.tarih)}',
-                        style: const TextStyle(color: durusmaRengi),
-                        overflow: TextOverflow.ellipsis,
+                        d.esasNo,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                     ),
+                    DurumEtiketi(d.durum),
                   ],
                 ),
+                const SizedBox(height: 2),
+                Text(d.mahkeme),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    depo.muvekkilAdlari(d),
+                    d.konu,
+                  ].where((e) => e.isNotEmpty).join(' · '),
+                  style: const TextStyle(color: Colors.black54),
+                ),
+                if (sonraki != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.event, size: 16, color: durusmaRengi),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          '${gunSaatFmt(sonraki.tarih)} · ${kalanGunMetni(sonraki.tarih)}',
+                          style: const TextStyle(color: durusmaRengi),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
