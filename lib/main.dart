@@ -13,6 +13,7 @@ import 'screens/formlar.dart';
 import 'screens/kisiler.dart';
 import 'screens/takvim.dart';
 import 'screens/yapilacaklar.dart';
+import 'esitleme/esitleyici.dart';
 import 'store.dart';
 import 'tema.dart';
 
@@ -30,6 +31,9 @@ Future<void> main() async {
   if (ilk != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) => bildirimAc(depo, ilk));
   }
+  try {
+    await Esitleyici.ornek.baslat(depo);
+  } catch (_) {}
 }
 
 final gezgin = GlobalKey<NavigatorState>();

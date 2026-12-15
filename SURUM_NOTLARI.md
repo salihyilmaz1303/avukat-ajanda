@@ -1,6 +1,4 @@
-- Zapttan iş çıkarma: Belgeler sekmesinde "Zabıt yükle → işleri çıkar" ile duruşma zaptını (PDF, UYAP .udf veya Word) yükleyin; size verilen süreler, kesin süreler ve sonraki duruşma otomatik olarak takviminize eklenir ve liste olarak gösterilir
-- Taranmış zabıtlarda metni yapıştırarak aynı işlem ("Zabıt metni yapıştır")
-- Önceden yüklenmiş zabıtlar için belge menüsünde "Zapttan işleri çıkar"
-- Daha renkli görünüm: renkli menü, ana sayfada özet kutuları, renkli bölüm başlıkları
-- Otomatik güncelleme: açılışta yeni sürüm varsa sorar; "Güncelle", "Sonra" veya "Bu sürümü atla"
-- Ayarlar'da "Güncellemeleri denetle" ve kurulu sürüm bilgisi
+- Google Drive eşitlemesi: Ayarlar → Eşitleme → "Bağlan". Telefonda ve bilgisayarda bağlayınca dosyalar, duruşmalar, süreler, masraflar, kişiler ve yüklenen PDF belgeler iki cihazda da görünür
+- Veriler Drive'ınızda yalnızca bu uygulamanın görebildiği gizli bir klasörde tutulur; uygulama diğer Drive dosyalarınızı göremez
+- İki cihazda yapılan değişiklikler birleştirilir; bir cihazda silinip diğerinde değiştirilen kayıt kaybolmaz
+- Zapttan iş çıkarma: Belgeler sekmesinde "Zabıt yükle → işleri çıkar"

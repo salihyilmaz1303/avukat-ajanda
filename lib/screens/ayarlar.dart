@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../bildirim.dart';
+import '../esitleme/esitleyici.dart';
 import '../guncelleme.dart';
 import '../ortak.dart';
 import '../tarih.dart';
@@ -76,14 +77,7 @@ class AyarlarEkrani extends StatelessWidget {
           const BolumBasligi('Bildirimler'),
           const _BildirimAyari(),
           const BolumBasligi('Eşitleme'),
-          const ListTile(
-            enabled: false,
-            leading: Icon(Icons.cloud_sync_outlined),
-            title: Text('Google Drive ile eşitle'),
-            subtitle: Text(
-              'Sonraki sürümde. Şimdilik veriler bu cihazda saklanıyor.',
-            ),
-          ),
+          const _EsitlemeAyari(),
           const BolumBasligi('Yedek'),
           ListTile(
             leading: const Icon(Icons.download_outlined),
@@ -286,6 +280,101 @@ class _GuncellemeAyariState extends State<_GuncellemeAyari> {
           : null,
       enabled: Guncelleme.destekleniyor && !bakiliyor,
       onTap: _denetle,
+    );
+  }
+}
+
+class _EsitlemeAyari extends StatelessWidget {
+  const _EsitlemeAyari();
+
+  @override
+  Widget build(BuildContext context) {
+    final e = Esitleyici.ornek;
+    return ListenableBuilder(
+      listenable: e,
+      builder: (context, _) {
+        if (!e.destekleniyor) {
+          return const ListTile(
+            enabled: false,
+            leading: Icon(Icons.cloud_off_outlined),
+            title: Text('Google Drive ile eşitle'),
+            subtitle: Text('Bu cihazda kullanılamıyor.'),
+          );
+        }
+        final durum = e.calisiyor
+            ? 'Eşitleniyor…'
+            : e.hata ??
+                  (e.sonEsitleme == null
+                      ? 'Henüz eşitlenmedi'
+                      : 'Son eşitleme: ${gunSaatFmt(e.sonEsitleme!)}');
+        if (!e.bagli) {
+          return ListTile(
+            leading: const Icon(Icons.cloud_sync_outlined),
+            title: Text(
+              e.baglanmaGerekli
+                  ? 'Google Drive bağlantısını yenile'
+                  : 'Google Drive ile eşitle',
+            ),
+            subtitle: Text(
+              e.hata ??
+                  'Telefon ve bilgisayardaki veriler (PDF belgeler dahil) '
+                      'Drive\'ınızdaki uygulamaya özel gizli klasör üzerinden '
+                      'eşitlenir. Her iki cihazda da bağlayın.',
+            ),
+            trailing: FilledButton(
+              onPressed: e.baglan,
+              child: const Text('Bağlan'),
+            ),
+          );
+        }
+        return Column(
+          children: [
+            ListTile(
+              leading: Icon(
+                e.hata == null ? Icons.cloud_done_outlined : Icons.sync_problem,
+                color: e.hata == null
+                    ? const Color(0xFF2E7D32)
+                    : const Color(0xFFC62828),
+              ),
+              title: const Text('Google Drive ile eşitleniyor'),
+              subtitle: Text(
+                '$durum\nDeğişiklikler birkaç saniye içinde gönderilir; '
+                'diğer cihazdakiler açılışta ve birkaç dakikada bir alınır.',
+              ),
+              isThreeLine: true,
+              trailing: e.calisiyor
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : IconButton(
+                      tooltip: 'Şimdi eşitle',
+                      icon: const Icon(Icons.sync),
+                      onPressed: e.esitle,
+                    ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: TextButton(
+                  onPressed: () async {
+                    if (await onayla(
+                      context,
+                      'Bu cihazın Drive bağlantısı kesilsin mi? '
+                      'Bu cihazdaki ve Drive\'daki veriler silinmez.',
+                    )) {
+                      await e.kes();
+                    }
+                  },
+                  child: const Text('Bağlantıyı kes'),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

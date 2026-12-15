@@ -1,0 +1,104 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignIn;
+import 'package:googleapis/drive/v3.dart' show DriveApi;
+import 'package:googleapis_auth/auth_io.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+const _kimlikAnahtari = 'drive_kimlik_v1';
+const kapsamlar = [DriveApi.driveAppdataScope];
+
+/// Masaüstü OAuth istemcisi. Gizli anahtar depoda tutulmaz; derleme sırasında
+/// GitHub Actions sırrından (--dart-define) verilir.
+const _masaustuKimlik =
+    '574151033649-glh8v2g2pj0r7g7i1dcett246i52o479.apps.googleusercontent.com';
+const _masaustuSir = String.fromEnvironment('DRIVE_ISTEMCI_SIRRI');
+
+final _masaustuIstemci = ClientId(_masaustuKimlik, _masaustuSir);
+
+/// Google hesabıyla oturum. Android'de Google Play hizmetleri,
+/// Windows'ta tarayıcıda onay (yerel geri dönüş adresi) kullanılır.
+class DriveGiris {
+  static bool get destekleniyor =>
+      !Platform.environment.containsKey('FLUTTER_TEST') &&
+      (Platform.isAndroid || (Platform.isWindows && _masaustuSir.isNotEmpty));
+
+  static bool _gsiHazir = false;
+  static Future<void> _gsi() async {
+    if (_gsiHazir) return;
+    await GoogleSignIn.instance.initialize();
+    _gsiHazir = true;
+  }
+
+  /// Daha önce izin verildiyse kullanıcıya bir şey sormadan istemci döner.
+  static Future<http.Client?> sessizIstemci() async {
+    if (!destekleniyor) return null;
+    final p = await SharedPreferences.getInstance();
+    if (p.getBool('drive_bagli') != true) return null;
+    if (Platform.isAndroid) {
+      await _gsi();
+      final a = await GoogleSignIn.instance.authorizationClient
+          .authorizationForScopes(kapsamlar);
+      return a?.authClient(scopes: kapsamlar);
+    }
+    final ham = p.getString(_kimlikAnahtari);
+    if (ham == null) return null;
+    final k = AccessCredentials.fromJson(
+      jsonDecode(ham) as Map<String, dynamic>,
+    );
+    if (k.refreshToken == null) return null;
+    final c = autoRefreshingClient(_masaustuIstemci, k, http.Client());
+    c.credentialUpdates.listen(
+      (y) => p.setString(_kimlikAnahtari, jsonEncode(y.toJson())),
+    );
+    return c;
+  }
+
+  /// Kullanıcıdan izin ister (hesap seçimi / tarayıcıda onay).
+  static Future<http.Client> girisYap() async {
+    final p = await SharedPreferences.getInstance();
+    http.Client c;
+    if (Platform.isAndroid) {
+      await _gsi();
+      final a = await GoogleSignIn.instance.authorizationClient.authorizeScopes(
+        kapsamlar,
+      );
+      c = a.authClient(scopes: kapsamlar);
+    } else {
+      final ac = await clientViaUserConsent(
+        _masaustuIstemci,
+        kapsamlar,
+        (url) =>
+            launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+        customPostAuthPage:
+            '<html><head><meta charset="utf-8"><title>Avukat Ajanda</title></head>'
+            '<body style="font-family:sans-serif;text-align:center;padding-top:80px">'
+            '<h2>Google Drive bağlandı</h2><p>Bu pencereyi kapatıp Avukat Ajanda\'ya dönebilirsiniz.</p>'
+            '</body></html>',
+      );
+      await p.setString(_kimlikAnahtari, jsonEncode(ac.credentials.toJson()));
+      ac.credentialUpdates.listen(
+        (y) => p.setString(_kimlikAnahtari, jsonEncode(y.toJson())),
+      );
+      c = ac;
+    }
+    await p.setBool('drive_bagli', true);
+    return c;
+  }
+
+  static Future<void> cikisYap() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_kimlikAnahtari);
+    await p.setBool('drive_bagli', false);
+    if (Platform.isAndroid) {
+      try {
+        await _gsi();
+        await GoogleSignIn.instance.disconnect();
+      } catch (_) {}
+    }
+  }
+}

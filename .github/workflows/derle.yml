@@ -69,7 +69,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - run: flutter build windows --release --build-name=0.3.${{ github.run_number }} --build-number=${{ github.run_number }}
+      - run: flutter build windows --release --build-name=0.3.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=DRIVE_ISTEMCI_SIRRI=${{ env.DRIVE_ISTEMCI_SIRRI }}
+        env:
+          DRIVE_ISTEMCI_SIRRI: ${{ secrets.DRIVE_ISTEMCI_SIRRI }}
       - name: Taşınabilir zip
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath AvukatAjanda-Windows.zip

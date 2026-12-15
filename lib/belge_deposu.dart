@@ -28,6 +28,9 @@ class BelgeDeposu {
     return f.readAsBytes();
   }
 
+  static Future<bool> varMi(String dosyaAdi) async =>
+      File(await yol(dosyaAdi)).exists();
+
   static Future<void> sil(String dosyaAdi) async {
     try {
       final f = File(await yol(dosyaAdi));
