@@ -1,3 +1,4 @@
+- Android ana ekran widget'ı: ana ekranda boş yere uzun basın → Widget'lar → Avukat Ajanda. Önümüzdeki 7 günün duruşmaları ve yaklaşan süreler; dokununca uygulama açılır
 - UETS tebligatlarını otomatik yakalama: Ayarlar → UETS'den Gmail'i bağlayın ve/veya SMS takibini açın (Android). UETS bildirimi geldiğinde "UETS tebligatı geldi" kaydı açılır, tebliğ tarihi (ulaşma + 5 gün) hesaplanır ve bildirim gelir. Aynı tebligat e-posta ve SMS ile gelirse tek kayıt olur; hatalı kayıtlar "Otomatik yakalanan tebligatlar"dan silinir
 - UETS giriş adresi düzeltildi (www.etebligat.gov.tr); sayfa açılmazsa "Tekrar dene" / "Tarayıcıda aç"
 - UYAP'tan dosya ve duruşma çekme (ilk deneme): Dosyalar ekranındaki banka simgesi

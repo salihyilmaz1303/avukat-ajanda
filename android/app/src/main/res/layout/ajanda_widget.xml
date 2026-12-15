@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_kok"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_arka"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/widget_baslik"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="⚖ Avukat Ajanda"
+        android:textColor="#FFFFFFFF"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/widget_icerik"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="6dp"
+        android:text="Uygulamayı bir kez açın, yaklaşan duruşma ve süreler burada görünsün."
+        android:textColor="#F2FFFFFF"
+        android:textSize="13sp"
+        android:lineSpacingExtra="2dp"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/widget_alt"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text=""
+        android:textColor="#B3FFFFFF"
+        android:textSize="10sp"
+        android:maxLines="1" />
+</LinearLayout>

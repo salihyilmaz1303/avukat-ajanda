@@ -237,6 +237,14 @@ const kilavuz = <KilavuzMaddesi>[
     ['takvim', 'ajanda', 'ay', 'gün', 'program'],
   ),
   KilavuzMaddesi(
+    'Ana ekran widget\'ı (Android)',
+    'Telefonun ana ekranında boş bir yere uzun basın, "Widget\'lar"ı seçin '
+        've listeden Avukat Ajanda\'yı sürükleyip bırakın. Widget önümüzdeki '
+        '7 günün duruşmalarını ve son günü yaklaşan süreleri gösterir; '
+        'dokununca uygulama açılır. Uygulamada değişiklik yaptıkça güncellenir.',
+    ['widget', 'ana ekran', 'masaüstü', 'kısayol', 'ekran'],
+  ),
+  KilavuzMaddesi(
     'Yapay zekâ asistanı',
     'Yapay zekâ bölümü henüz kullanıma kapalıdır. İleride ücretsiz yapay '
         'zekâ modelleriyle birlikte eklenecek.',

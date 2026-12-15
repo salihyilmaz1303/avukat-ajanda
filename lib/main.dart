@@ -22,6 +22,7 @@ import 'esitleme/esitleyici.dart';
 import 'store.dart';
 import 'tema.dart';
 import 'tercihler.dart';
+import 'widget_ozet.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,6 +42,7 @@ Future<void> main() async {
     WidgetsBinding.instance.addPostFrameCallback((_) => bildirimAc(depo, ilk));
   }
   await OtoYedek.acilista(depo);
+  WidgetOzeti.baslat(depo);
   try {
     await Esitleyici.ornek.baslat(depo);
   } catch (_) {}

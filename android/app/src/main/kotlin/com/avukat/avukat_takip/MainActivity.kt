@@ -17,6 +17,15 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "avukat_ajanda/widget")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "guncelle") {
+                    AjandaWidget.hepsiniGuncelle(this)
+                    result.success(true)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, kanal)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
