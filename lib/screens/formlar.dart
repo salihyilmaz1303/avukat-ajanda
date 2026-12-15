@@ -703,7 +703,16 @@ class IsFormu extends StatefulWidget {
   final Is? is_;
   final String? dosyaId;
   final bool tebligat;
-  const IsFormu({super.key, this.is_, this.dosyaId, this.tebligat = false});
+  final DateTime? uetsTarihi; // UETS'den okunan ulaşma tarihi
+  final String? baslikOnerisi;
+  const IsFormu({
+    super.key,
+    this.is_,
+    this.dosyaId,
+    this.tebligat = false,
+    this.uetsTarihi,
+    this.baslikOnerisi,
+  });
   @override
   State<IsFormu> createState() => _IsFormuState();
 }
@@ -740,6 +749,13 @@ class _IsFormuState extends State<IsFormu> {
             dosyaId: widget.dosyaId,
             sonGun: gunBasi(DateTime.now()).add(const Duration(days: 7)),
           );
+    if (widget.is_ == null && widget.uetsTarihi != null) {
+      i.uetsTarihi = widget.uetsTarihi;
+      i.tebligTarihi = uetsTeblig(widget.uetsTarihi!);
+    }
+    if (widget.is_ == null && widget.baslikOnerisi != null) {
+      i.baslik = widget.baslikOnerisi!;
+    }
     baslik = TextEditingController(text: i.baslik);
     miktar = TextEditingController(text: i.sureMiktar?.toString() ?? '');
     elle = widget.is_ != null;

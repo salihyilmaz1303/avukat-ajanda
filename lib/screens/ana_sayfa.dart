@@ -5,6 +5,7 @@ import '../ortak.dart';
 import '../tarih.dart';
 import '../tema.dart';
 import 'formlar.dart';
+import 'uets_ekrani.dart';
 
 class AnaSayfa extends StatelessWidget {
   const AnaSayfa({super.key});
@@ -189,6 +190,16 @@ class AnaSayfa extends StatelessWidget {
                 Navigator.of(
                   context,
                 ).push(MaterialPageRoute(builder: (_) => const DurusmaFormu()));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.cloud_download_outlined),
+              title: const Text('UETS\'den tebligat al'),
+              onTap: () {
+                Navigator.pop(c);
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const UetsEkrani()));
               },
             ),
             ListTile(

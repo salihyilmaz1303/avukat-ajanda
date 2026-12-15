@@ -2,3 +2,4 @@
 - Ayarlar'da yeni "Görünüm" bölümü: yazı boyutu, açılış ekranı, ana sayfadaki yaklaşan süre aralığı, animasyonlar
 - Açılışta adalet terazili karşılama animasyonu; bekleme ekranlarında sallanan terazi
 - Hakkında sayfası
+- UETS'den tebligat alma (ilk deneme): Yapılacaklar ekranındaki bulut simgesi veya Ayarlar → UETS. Telefonda UETS uygulama içinde açılır, giriş yapıp tebligat listesinde "Tebligatları oku"ya basın; bilgisayarda sayfa metnini kopyalayıp yapıştırın. Bulunan her tebligat için tebliğ tarihi (ulaşma + 5 gün) otomatik hesaplanır

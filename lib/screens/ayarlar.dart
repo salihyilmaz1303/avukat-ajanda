@@ -9,8 +9,11 @@ import '../guncelleme.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import '../tema.dart';
+import '../tercihler.dart';
+import 'formlar.dart';
 import 'kisiler.dart';
 import 'tercih_ekranlari.dart';
+import 'uets_ekrani.dart';
 
 class AyarlarEkrani extends StatelessWidget {
   const AyarlarEkrani({super.key});
@@ -80,6 +83,50 @@ class AyarlarEkrani extends StatelessWidget {
           const _BildirimAyari(),
           const BolumBasligi('Görünüm'),
           const GorunumAyarlari(),
+          const BolumBasligi('UETS (e-tebligat)'),
+          ListenableBuilder(
+            listenable: Tercihler.ornek,
+            builder: (context, _) => ListTile(
+              leading: const Icon(Icons.link),
+              title: const Text('UETS giriş adresi'),
+              subtitle: Text(Tercihler.ornek.uetsAdresi),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () async {
+                final c = TextEditingController(
+                  text: Tercihler.ornek.uetsAdresi,
+                );
+                final v = await showDialog<String>(
+                  context: context,
+                  builder: (d) => AlertDialog(
+                    title: const Text('UETS giriş adresi'),
+                    content: TextField(
+                      controller: c,
+                      decoration: kutu('Adres'),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.pop(d, Tercihler.varsayilanUets),
+                        child: const Text('Varsayılan'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(d, c.text),
+                        child: const Text('Kaydet'),
+                      ),
+                    ],
+                  ),
+                );
+                if (v != null) Tercihler.ornek.uetsAdresiAyarla = v;
+              },
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.cloud_download_outlined),
+            title: const Text('UETS\'den tebligat al'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const UetsEkrani())),
+          ),
           const BolumBasligi('Eşitleme'),
           const _EsitlemeAyari(),
           const BolumBasligi('Yedek'),

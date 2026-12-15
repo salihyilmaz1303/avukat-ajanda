@@ -24,6 +24,10 @@ class Tercihler extends ChangeNotifier {
   int acilisSekmesi = 0; // 0 Ana sayfa, 1 Takvim, 2 Dosyalar, 3 Yapılacaklar
   int yaklasanGun = 7; // ana sayfada "yaklaşan süreler" aralığı
 
+  // UETS
+  static const varsayilanUets = 'https://etebligat.ptt.gov.tr';
+  String uetsAdresi = varsayilanUets;
+
   Future<void> yukle() async {
     final p = _p = await SharedPreferences.getInstance();
     bildirimSaati = p.getInt('t_bildirimSaati') ?? bildirimSaati;
@@ -38,6 +42,7 @@ class Tercihler extends ChangeNotifier {
     animasyonlar = p.getBool('t_animasyonlar') ?? animasyonlar;
     acilisSekmesi = (p.getInt('t_acilisSekmesi') ?? acilisSekmesi).clamp(0, 3);
     yaklasanGun = p.getInt('t_yaklasanGun') ?? yaklasanGun;
+    uetsAdresi = p.getString('t_uetsAdresi') ?? uetsAdresi;
   }
 
   Future<void> _int(String k, int v) async {
@@ -62,6 +67,12 @@ class Tercihler extends ChangeNotifier {
   set animasyonlarAyarla(bool v) => _bool('animasyonlar', animasyonlar = v);
   set acilisSekmesiAyarla(int v) => _int('acilisSekmesi', acilisSekmesi = v);
   set yaklasanGunAyarla(int v) => _int('yaklasanGun', yaklasanGun = v);
+  set uetsAdresiAyarla(String v) {
+    uetsAdresi = v.trim().isEmpty ? varsayilanUets : v.trim();
+    notifyListeners();
+    _p?.setString('t_uetsAdresi', uetsAdresi);
+  }
+
   set yaziOlcegiAyarla(double v) {
     yaziOlcegi = v;
     notifyListeners();

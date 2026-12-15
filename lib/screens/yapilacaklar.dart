@@ -4,6 +4,7 @@ import '../models.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import 'formlar.dart';
+import 'uets_ekrani.dart';
 
 class YapilacaklarEkrani extends StatefulWidget {
   const YapilacaklarEkrani({super.key});
@@ -66,6 +67,12 @@ class _YapilacaklarEkraniState extends State<YapilacaklarEkrani> {
       appBar: AppBar(
         title: const Text('Yapılacaklar / Süreler'),
         actions: [
+          IconButton(
+            tooltip: 'UETS\'den tebligat al',
+            icon: const Icon(Icons.cloud_download_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const UetsEkrani())),
+          ),
           IconButton(
             tooltip: 'Tebligat geldi',
             icon: const Icon(Icons.mark_email_unread_outlined),
