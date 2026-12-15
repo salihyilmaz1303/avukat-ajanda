@@ -46,6 +46,8 @@ dependencies:
   timezone: ^0.11.2
   package_info_plus: ^10.2.2
   http: ^1.7.0
+  pdfrx: ^3.7.0
+  archive: ^4.7.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -165,4 +165,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sonuç gir').evaluate().length, once - 1);
   });
+
+  for (final boyut in [const Size(400, 850), const Size(1280, 800)]) {
+    testWidgets('zabıt metni yapıştırınca işler eklenir ($boyut)', (
+      tester,
+    ) async {
+      await ac(tester, boyut);
+      await tester.tap(find.text('Dosyalar').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2026/412 E.').first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.textContaining('Belgeler').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Belgeler').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zabıt metni yapıştır'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).last,
+        'GEREĞİ DÜŞÜNÜLDÜ: 1-Davacı vekiline tanık listesi sunmak üzere 2 '
+        'haftalık kesin süre verilmesine, 2-Davalı vekiline beyanda bulunmak '
+        'için iki haftalık süre verilmesine, 3-Duruşmanın 12/03/2027 günü '
+        "saat 10:30'a bırakılmasına",
+      );
+      await tester.tap(find.text('İşleri çıkar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Duruşmada yapılacaklar'), findsOneWidget);
+      expect(find.textContaining('Tanık listesi sunmak'), findsWidgets);
+      expect(find.text('Bana da ekle', skipOffstage: false), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

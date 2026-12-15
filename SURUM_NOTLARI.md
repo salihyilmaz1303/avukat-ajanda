@@ -1,3 +1,6 @@
+- Zapttan iş çıkarma: Belgeler sekmesinde "Zabıt yükle → işleri çıkar" ile duruşma zaptını (PDF, UYAP .udf veya Word) yükleyin; size verilen süreler, kesin süreler ve sonraki duruşma otomatik olarak takviminize eklenir ve liste olarak gösterilir
+- Taranmış zabıtlarda metni yapıştırarak aynı işlem ("Zabıt metni yapıştır")
+- Önceden yüklenmiş zabıtlar için belge menüsünde "Zapttan işleri çıkar"
 - Daha renkli görünüm: renkli menü, ana sayfada özet kutuları, renkli bölüm başlıkları
 - Otomatik güncelleme: açılışta yeni sürüm varsa sorar; "Güncelle", "Sonra" veya "Bu sürümü atla"
 - Ayarlar'da "Güncellemeleri denetle" ve kurulu sürüm bilgisi

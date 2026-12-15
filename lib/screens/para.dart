@@ -7,6 +7,7 @@ import '../ortak.dart';
 import '../store.dart';
 import '../tarih.dart';
 import 'formlar.dart';
+import 'zabit_sonuc.dart';
 
 void _mesaj(BuildContext context, String m) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
@@ -113,6 +114,9 @@ Future<Belge?> belgeYukle(
       boyut: veri.length,
     );
     depo.belgeKaydet(b);
+    if (zabitMi(b) && context.mounted) {
+      await zapttanIsCikar(context, b, veri: veri);
+    }
     return b;
   } catch (e) {
     if (context.mounted) _mesaj(context, 'Belge kaydedilemedi: $e');
@@ -221,14 +225,21 @@ class BelgeSatiri extends StatelessWidget {
                 }
               } else if (v == 'duzenle') {
                 await _belgeDuzenle(context, b);
+              } else if (v == 'zabit') {
+                await zapttanIsCikar(context, b);
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
+            itemBuilder: (_) => [
+              if (zabitMi(b))
+                const PopupMenuItem(
+                  value: 'zabit',
+                  child: Text('Zapttan işleri çıkar'),
+                ),
+              const PopupMenuItem(
                 value: 'duzenle',
                 child: Text('Adını / türünü değiştir'),
               ),
-              PopupMenuItem(value: 'sil', child: Text('Sil')),
+              const PopupMenuItem(value: 'sil', child: Text('Sil')),
             ],
           ),
         ],
@@ -319,6 +330,17 @@ class _BelgelerSekmesiState extends State<BelgelerSekmesi> {
                 onPressed: () => belgeYukle(context, widget.d.id),
                 icon: const Icon(Icons.upload_file),
                 label: const Text('Belge yükle'),
+              ),
+              FilledButton.icon(
+                onPressed: () =>
+                    belgeYukle(context, widget.d.id, tur: 'Duruşma zaptı'),
+                icon: const Icon(Icons.playlist_add_check),
+                label: const Text('Zabıt yükle → işleri çıkar'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => zabitMetniIle(context, widget.d.id),
+                icon: const Icon(Icons.content_paste),
+                label: const Text('Zabıt metni yapıştır'),
               ),
             ],
           ),
