@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../tercihler.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import '../tema.dart';
@@ -29,7 +30,7 @@ class AnaSayfa extends StatelessWidget {
     final ucretler = depo.vadesiYaklasanUcretler();
     final yaklasan = isler.where((i) {
       final k = kalanGun(i.sonGun);
-      return k >= 0 && k <= 7;
+      return k >= 0 && k <= Tercihler.ornek.yaklasanGun;
     }).toList();
 
     final alacak = depo.dosyalar
@@ -43,7 +44,7 @@ class AnaSayfa extends StatelessWidget {
         renk: Renkler.morMavi,
       ),
       OzetKutusu(
-        baslik: 'Yaklaşan süre (7 gün)',
+        baslik: 'Yaklaşan süre (${Tercihler.ornek.yaklasanGun} gün)',
         deger: '${yaklasan.length}',
         ikon: Icons.timer_outlined,
         renk: Renkler.turuncu,
@@ -103,8 +104,12 @@ class AnaSayfa extends StatelessWidget {
         for (final i in geciken)
           IsSatiri(i, onTap: () => dosyayiAc(context, i.dosyaId)),
       ],
-      const BolumBasligi('Son günü yaklaşan süreler (7 gün)', renk: isRengi),
-      if (yaklasan.isEmpty) const BosMesaj('Önümüzdeki 7 günde süre yok.'),
+      BolumBasligi(
+        'Son günü yaklaşan süreler (${Tercihler.ornek.yaklasanGun} gün)',
+        renk: isRengi,
+      ),
+      if (yaklasan.isEmpty)
+        BosMesaj('Önümüzdeki ${Tercihler.ornek.yaklasanGun} günde süre yok.'),
       for (final i in yaklasan)
         IsSatiri(i, onTap: () => dosyayiAc(context, i.dosyaId)),
       if (ucretler.isNotEmpty) ...[

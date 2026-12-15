@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../animasyon.dart';
 import '../belge_deposu.dart';
 import '../metin_cikar.dart';
 import '../models.dart';
@@ -82,19 +83,8 @@ Future<String> _bekleyerek(BuildContext context, Future<String> is_) async {
   showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const AlertDialog(
-      content: Row(
-        children: [
-          SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(strokeWidth: 3),
-          ),
-          SizedBox(width: 16),
-          Expanded(child: Text('Zabıt okunuyor…')),
-        ],
-      ),
-    ),
+    builder: (_) =>
+        const AlertDialog(content: TeraziBekleme('Zabıt okunuyor…')),
   );
   try {
     return await is_;

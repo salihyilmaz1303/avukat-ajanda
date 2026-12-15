@@ -9,6 +9,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'animasyon.dart';
+
 /// GitHub sürümlerinden güncelleme denetimi ve kurulumu.
 class Guncelleme {
   static const depo = 'salihyilmaz1303/avukat-ajanda';
@@ -167,6 +169,8 @@ class Guncelleme {
           builder: (_, v, _) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const TeraziAnimasyonu(boyut: 64),
+              const SizedBox(height: 12),
               LinearProgressIndicator(value: v),
               const SizedBox(height: 8),
               Text(

@@ -7,11 +7,12 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'store.dart';
+import 'tercihler.dart';
 import 'tarih.dart';
 
-/// Hatırlatmalar:
-/// - Android: süre son gününe 7 gün kala her sabah, duruşmadan bir gün önce
-///   ve duruşma sabahı zamanlanmış bildirim.
+/// Hatırlatmalar (gün ve saatler Ayarlar'dan değiştirilebilir):
+/// - Android: süre son gününe N gün kala her sabah, duruşmadan önceki akşam
+///   ve duruşma sabahı, taksit vadesinden önce zamanlanmış bildirim.
 /// - Windows: uygulama açıkken günde bir kez yaklaşan süreler için bildirim.
 class Bildirimler {
   Bildirimler._();
@@ -28,7 +29,7 @@ class Bildirimler {
 
   static const _acikAnahtar = 'bildirim_acik';
   static const _sonGosterimAnahtar = 'bildirim_son_gosterim';
-  static const saat = 9;
+  static int get saat => Tercihler.ornek.bildirimSaati;
 
   bool get android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -77,6 +78,7 @@ class Bildirimler {
             ?.requestNotificationsPermission();
       }
       depo.addListener(_degisti);
+      Tercihler.ornek.addListener(_degisti);
       await planla(depo);
       if (windows) {
         _zamanlayici = Timer.periodic(
@@ -159,11 +161,13 @@ class Bildirimler {
       );
     }
 
-    // Süreler: son günden 7 gün önceden başlayarak her sabah.
+    final t = Tercihler.ornek;
+    // Süreler: son günden N gün önceden başlayarak sabahları.
+    final gunler = t.sureBildirimGunleri();
     for (final i in depo.bekleyenIsler()) {
       final son = gunBasi(i.sonGun);
       if (son.isBefore(bugun)) continue;
-      for (var k = 7; k >= 0; k--) {
+      for (final k in gunler) {
         final gun = DateTime(son.year, son.month, son.day - k);
         if (gun.isBefore(bugun)) continue;
         await zamanla(
@@ -174,25 +178,53 @@ class Bildirimler {
         );
       }
     }
-    // Duruşmalar: bir gün önce 18:00 ve aynı gün sabah 08:00.
+    // Duruşmalar: N gün önce akşam ve aynı gün sabah 08:00.
     for (final d in depo.durusmalar.where((d) => !d.tamamlandi)) {
       if (d.tarih.isBefore(DateTime.now())) continue;
       final g = d.tarih;
       final metin =
           '${saatFmt(g)} · ${depo.dosyaBasligi(d.dosyaId)}'
           '${d.salon.isNotEmpty ? ' · ${d.salon}' : ''}';
-      await zamanla(
-        DateTime(g.year, g.month, g.day - 1, 18),
-        'Yarın duruşma var',
-        metin,
-        'dosya:${d.dosyaId}',
-      );
-      await zamanla(
-        DateTime(g.year, g.month, g.day, 8),
-        'Bugün duruşma var',
-        metin,
-        'dosya:${d.dosyaId}',
-      );
+      if (t.durusmaGunOnce > 0) {
+        await zamanla(
+          DateTime(
+            g.year,
+            g.month,
+            g.day - t.durusmaGunOnce,
+            t.durusmaAksamSaati,
+          ),
+          t.durusmaGunOnce == 1
+              ? 'Yarın duruşma var'
+              : '${t.durusmaGunOnce} gün sonra duruşma var',
+          metin,
+          'dosya:${d.dosyaId}',
+        );
+      }
+      if (t.durusmaSabah) {
+        await zamanla(
+          DateTime(g.year, g.month, g.day, 8),
+          'Bugün duruşma var',
+          metin,
+          'dosya:${d.dosyaId}',
+        );
+      }
+    }
+    // Ücret taksitleri: vadeden N gün önce ve vade günü.
+    if (t.odemeHatirlat) {
+      for (final (h, ts) in _bekleyenTaksitler(depo)) {
+        final v = gunBasi(ts.taksit.vade);
+        final metin =
+            '${tl(ts.kalan)} · ${depo.dosyaBasligi(h.dosya?.id)}'
+            ' · vade ${gunFmt(v)}';
+        for (final k in {t.odemeGunOnce, 0}) {
+          await zamanla(
+            DateTime(v.year, v.month, v.day - k, saat),
+            k == 0 ? 'Bugün taksit günü' : 'Taksit vadesine $k gün kaldı',
+            metin,
+            'dosya:${h.dosya?.id}',
+          );
+        }
+      }
     }
   }
 
@@ -206,9 +238,12 @@ class Bildirimler {
       if (prefs.getString(_sonGosterimAnahtar) == bugunMetni) return;
       if (DateTime.now().hour < saat) return;
     }
+    final t = Tercihler.ornek;
     final yaklasan = depo
         .bekleyenIsler()
-        .where((i) => kalanGun(i.sonGun) >= 0 && kalanGun(i.sonGun) <= 7)
+        .where(
+          (i) => kalanGun(i.sonGun) >= 0 && kalanGun(i.sonGun) <= t.sureGunOnce,
+        )
         .toList();
     final bugunDurusma = depo
         .gunDurusmalari(DateTime.now())
@@ -236,6 +271,27 @@ class Bildirimler {
         payload: 'yapilacaklar',
       );
     }
+    if (t.odemeHatirlat) {
+      final odemeler = _bekleyenTaksitler(depo).where((e) {
+        final k = kalanGun(e.$2.taksit.vade);
+        return k >= 0 && k <= t.odemeGunOnce;
+      }).toList();
+      if (odemeler.isNotEmpty) {
+        await _eklenti.show(
+          id: id++,
+          title: 'Vadesi yaklaşan ${odemeler.length} taksit var',
+          body: odemeler
+              .map(
+                (e) =>
+                    '${gunFmt(e.$2.taksit.vade)} ${tl(e.$2.kalan)} '
+                    '${depo.dosyaBasligi(e.$1.dosya?.id)}',
+              )
+              .join('\n'),
+          notificationDetails: _detay,
+          payload: 'dosya:${odemeler.first.$1.dosya?.id}',
+        );
+      }
+    }
     if (bugunDurusma.isNotEmpty) {
       await _eklenti.show(
         id: id++,
@@ -247,6 +303,22 @@ class Bildirimler {
         payload: 'dosya:${bugunDurusma.first.dosyaId}',
       );
     }
+  }
+
+  List<(DosyaHesabi, TaksitSatiri)> _bekleyenTaksitler(Depo depo) {
+    final l = <(DosyaHesabi, TaksitSatiri)>[];
+    for (final d in depo.dosyalar.where(
+      (d) => !d.arsiv && d.taksitler.isNotEmpty,
+    )) {
+      final h = depo.hesap(d.id);
+      for (final ts in h.taksitDurumlari) {
+        if (ts.durum == TaksitDurumu.bekliyor ||
+            ts.durum == TaksitDurumu.kismen) {
+          l.add((h, ts));
+        }
+      }
+    }
+    return l;
   }
 
   /// Ayarlar'daki "Deneme bildirimi" için.

@@ -8,7 +8,9 @@ import '../esitleme/esitleyici.dart';
 import '../guncelleme.dart';
 import '../ortak.dart';
 import '../tarih.dart';
+import '../tema.dart';
 import 'kisiler.dart';
+import 'tercih_ekranlari.dart';
 
 class AyarlarEkrani extends StatelessWidget {
   const AyarlarEkrani({super.key});
@@ -76,6 +78,8 @@ class AyarlarEkrani extends StatelessWidget {
           const _GuncellemeAyari(),
           const BolumBasligi('Bildirimler'),
           const _BildirimAyari(),
+          const BolumBasligi('Görünüm'),
+          const GorunumAyarlari(),
           const BolumBasligi('Eşitleme'),
           const _EsitlemeAyari(),
           const BolumBasligi('Yedek'),
@@ -135,12 +139,13 @@ class AyarlarEkrani extends StatelessWidget {
             },
           ),
           const BolumBasligi('Hakkında'),
-          const ListTile(
-            title: Text('Avukat Ajanda'),
-            subtitle: Text(
-              'Süre hesabı hafta sonu ve resmi tatilleri atlar, adli tatili uyarır. '
-              'Hesap yalnızca öneridir. Dini bayram tarihleri 2026-2027 için girilmiştir.',
-            ),
+          ListTile(
+            leading: const Icon(Icons.favorite_outline, color: Renkler.pembe),
+            title: const Text('Avukat Ajanda hakkında'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const HakkindaEkrani())),
           ),
         ],
       ),
@@ -182,16 +187,24 @@ class _BildirimAyariState extends State<_BildirimAyari> {
         SwitchListTile(
           secondary: const Icon(Icons.notifications_active_outlined),
           title: const Text('Süre ve duruşma hatırlatmaları'),
-          subtitle: Text(
-            b.android
-                ? 'Son güne 7 gün kala her sabah 09:00\'da; duruşmadan bir gün önce 18:00\'de ve duruşma sabahı'
-                : 'Uygulama açıkken her gün 09:00\'dan sonra son 7 gündeki süreler için',
-          ),
+          subtitle: const Text('Süreler, duruşmalar ve ücret taksitleri'),
           value: acik ?? true,
           onChanged: (v) async {
             setState(() => acik = v);
             await b.acikAyarla(v);
           },
+        ),
+        ListTile(
+          enabled: acik ?? true,
+          leading: const Icon(Icons.tune),
+          title: const Text('Bildirim zamanları'),
+          subtitle: const Text('Hangi bildirim kaç gün önce, hangi saatte'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => BildirimZamanlariEkrani(android: b.android),
+            ),
+          ),
         ),
         ListTile(
           leading: const Icon(Icons.notification_add_outlined),

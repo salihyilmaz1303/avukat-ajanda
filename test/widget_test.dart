@@ -1,3 +1,5 @@
+import 'package:avukat_takip/screens/tercih_ekranlari.dart';
+import 'package:avukat_takip/tercihler.dart';
 import 'package:avukat_takip/main.dart';
 import 'package:avukat_takip/models.dart';
 import 'package:avukat_takip/store.dart';
@@ -193,6 +195,48 @@ void main() {
       expect(find.text('Duruşmada yapılacaklar'), findsOneWidget);
       expect(find.textContaining('Tanık listesi sunmak'), findsWidgets);
       expect(find.text('Bana da ekle', skipOffstage: false), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('bildirim günleri tercihlere göre', () {
+    final t = Tercihler.ornek;
+    t.sureGunOnce = 7;
+    t.sureHerGun = true;
+    expect(t.sureBildirimGunleri(), [7, 6, 5, 4, 3, 2, 1, 0]);
+    t.sureHerGun = false;
+    expect(t.sureBildirimGunleri(), [7, 2, 1, 0]);
+    t.sureGunOnce = 1;
+    expect(t.sureBildirimGunleri(), [1, 0]);
+    t.sureGunOnce = 7;
+    t.sureHerGun = true;
+  });
+
+  for (final boyut in [const Size(400, 850), const Size(1280, 800)]) {
+    testWidgets('ayar ekranları açılır ($boyut)', (tester) async {
+      Tercihler.ornek.animasyonlar = false;
+      await ac(tester, boyut);
+      await tester.tap(find.text(boyut.width < 800 ? 'Diğer' : 'Ayarlar').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Yazı boyutu'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Avukat Ajanda hakkında'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Avukat Ajanda hakkında'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('çok sevdiğim karıma'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(HakkindaEkrani))).pop();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(home: const BildirimZamanlariEkrani(android: true)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Artır').first);
+      await tester.pumpAndSettle();
+      expect(Tercihler.ornek.sureGunOnce, 8);
+      Tercihler.ornek.sureGunOnce = 7;
       expect(tester.takeException(), isNull);
     });
   }

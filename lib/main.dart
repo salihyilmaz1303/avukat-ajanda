@@ -13,17 +13,22 @@ import 'screens/formlar.dart';
 import 'screens/kisiler.dart';
 import 'screens/takvim.dart';
 import 'screens/yapilacaklar.dart';
+import 'animasyon.dart';
 import 'esitleme/esitleyici.dart';
 import 'store.dart';
 import 'tema.dart';
+import 'tercihler.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Intl.defaultLocale = 'tr_TR';
   await initializeDateFormatting('tr_TR');
+  await Tercihler.ornek.yukle();
   final depo = Depo();
   await depo.yukle();
-  runApp(AvukatAjanda(depo: depo));
+  runApp(
+    AvukatAjanda(depo: depo, acilisAnimasyonu: Tercihler.ornek.animasyonlar),
+  );
   final b = Bildirimler.ornek;
   b.dokunuldu = (p) => bildirimAc(depo, p);
   await b.baslat(depo);
@@ -58,7 +63,12 @@ void bildirimAc(Depo depo, String payload) {
 
 class AvukatAjanda extends StatelessWidget {
   final Depo depo;
-  const AvukatAjanda({super.key, required this.depo});
+  final bool acilisAnimasyonu;
+  const AvukatAjanda({
+    super.key,
+    required this.depo,
+    this.acilisAnimasyonu = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +82,16 @@ class AvukatAjanda extends StatelessWidget {
         supportedLocales: const [Locale('tr', 'TR')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: uygulamaTemasi(),
-        home: const Kabuk(),
+        builder: (context, child) => ListenableBuilder(
+          listenable: Tercihler.ornek,
+          builder: (context, _) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(Tercihler.ornek.yaziOlcegi),
+            ),
+            child: child!,
+          ),
+        ),
+        home: AcilisSarmal(goster: acilisAnimasyonu, child: const Kabuk()),
       ),
     );
   }
@@ -113,7 +132,7 @@ class Kabuk extends StatefulWidget {
 }
 
 class _KabukState extends State<Kabuk> {
-  int secili = 0;
+  int secili = Tercihler.ornek.acilisSekmesi;
 
   @override
   void initState() {

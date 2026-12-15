@@ -1,5 +1,4 @@
-- Zabıt kutusu artık daha görünür: duruşmadan sonra "Sonuç gir" ekranında ve dosyanın Duruşmalar sekmesinde "Zabıt dosyası seç" / "Metni yapıştır"
-- Google Drive eşitlemesi: Ayarlar → Eşitleme → "Bağlan". Telefonda ve bilgisayarda bağlayınca dosyalar, duruşmalar, süreler, masraflar, kişiler ve yüklenen PDF belgeler iki cihazda da görünür
-- Veriler Drive'ınızda yalnızca bu uygulamanın görebildiği gizli bir klasörde tutulur; uygulama diğer Drive dosyalarınızı göremez
-- İki cihazda yapılan değişiklikler birleştirilir; bir cihazda silinip diğerinde değiştirilen kayıt kaybolmaz
-- Zapttan iş çıkarma: Belgeler sekmesinde "Zabıt yükle → işleri çıkar"
+- Bildirim zamanları: Ayarlar → Bildirimler → "Bildirim zamanları". Süreler için kaç gün önce başlayacağı, her gün mü, saati; duruşmadan kaç gün önce ve hangi saatte; taksit vadeleri için hatırlatma
+- Ayarlar'da yeni "Görünüm" bölümü: yazı boyutu, açılış ekranı, ana sayfadaki yaklaşan süre aralığı, animasyonlar
+- Açılışta adalet terazili karşılama animasyonu; bekleme ekranlarında sallanan terazi
+- Hakkında sayfası
