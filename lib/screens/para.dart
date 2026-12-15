@@ -25,6 +25,7 @@ Future<Belge?> belgeYukle(
   BuildContext context,
   String dosyaId, {
   String? tur,
+  bool zabitIsle = true,
 }) async {
   if (!BelgeDeposu.destekleniyor) {
     _mesaj(context, 'Belge yükleme bu sürümde desteklenmiyor.');
@@ -114,7 +115,7 @@ Future<Belge?> belgeYukle(
       boyut: veri.length,
     );
     depo.belgeKaydet(b);
-    if (zabitMi(b) && context.mounted) {
+    if (zabitIsle && zabitMi(b) && context.mounted) {
       await zapttanIsCikar(context, b, veri: veri);
     }
     return b;

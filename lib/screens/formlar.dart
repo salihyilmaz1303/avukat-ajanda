@@ -4,6 +4,7 @@ import '../models.dart';
 import '../ortak.dart';
 import '../store.dart';
 import '../tarih.dart';
+import 'zabit_sonuc.dart';
 
 /// Ortak form iskeleti: üstte Kaydet, içerik kaydırılabilir ve ortalanmış.
 class FormSayfasi extends StatelessWidget {
@@ -591,6 +592,13 @@ class _SonucFormuState extends State<SonucFormu> {
         Text(
           '${context.depo.dosyaBasligi(widget.durusma.dosyaId)}\n'
           '${gunSaatFmt(widget.durusma.tarih)} duruşması',
+        ),
+        ZabitKutusu(
+          dosyaId: widget.durusma.dosyaId,
+          durusma: widget.durusma,
+          bitti: () {
+            if (mounted && widget.durusma.tamamlandi) Navigator.pop(context);
+          },
         ),
         TextFormField(
           controller: sonuc,

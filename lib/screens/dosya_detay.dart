@@ -7,6 +7,7 @@ import '../tarih.dart';
 import 'formlar.dart';
 import 'kisiler.dart';
 import 'para.dart';
+import 'zabit_sonuc.dart';
 
 class DosyaDetay extends StatelessWidget {
   final String dosyaId;
@@ -250,6 +251,7 @@ class _Durusmalar extends StatelessWidget {
             MaterialPageRoute(builder: (_) => DurusmaFormu(dosyaId: d.id)),
           );
         }),
+        ZabitKutusu(dosyaId: d.id),
         if (liste.isEmpty) const BosMesaj('Henüz duruşma yok.'),
         for (final du in liste.reversed)
           Card(

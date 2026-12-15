@@ -1,3 +1,4 @@
+- Zabıt kutusu artık daha görünür: duruşmadan sonra "Sonuç gir" ekranında ve dosyanın Duruşmalar sekmesinde "Zabıt dosyası seç" / "Metni yapıştır"
 - Google Drive eşitlemesi: Ayarlar → Eşitleme → "Bağlan". Telefonda ve bilgisayarda bağlayınca dosyalar, duruşmalar, süreler, masraflar, kişiler ve yüklenen PDF belgeler iki cihazda da görünür
 - Veriler Drive'ınızda yalnızca bu uygulamanın görebildiği gizli bir klasörde tutulur; uygulama diğer Drive dosyalarınızı göremez
 - İki cihazda yapılan değişiklikler birleştirilir; bir cihazda silinip diğerinde değiştirilen kayıt kaybolmaz

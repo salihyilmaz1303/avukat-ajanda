@@ -35,9 +35,9 @@ Durusma? zabitDurusmasi(Depo depo, String dosyaId, ZabitSonucu s) {
 }
 
 /// Zaptı çözümleyip işleri ve sonraki duruşmayı takvime kaydeder.
-ZabitKaydi zabitIsle(Depo depo, Dosya dosya, String metin) {
+ZabitKaydi zabitIsle(Depo depo, Dosya dosya, String metin, {Durusma? durusma}) {
   final s = zabitCozumle(metin, muvekkilSifati: dosya.muvekkilSifati);
-  final durusma = zabitDurusmasi(depo, dosya.id, s);
+  durusma ??= zabitDurusmasi(depo, dosya.id, s);
 
   // Sürelerin başlangıcı: duruşma günü; yoksa zaptın ilk tarihi; yoksa bugün.
   final ilkTarih = s.gecenTarihler

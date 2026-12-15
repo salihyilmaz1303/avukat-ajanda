@@ -10,6 +10,7 @@ import '../tarih.dart';
 import '../zabit.dart';
 import '../zabit_isle.dart';
 import 'formlar.dart';
+import 'para.dart';
 
 /// Zabıt / ara karar sayılan belge türleri.
 const zabitTurleri = {'Duruşma zaptı', 'Ara karar', 'Tensip zaptı'};
@@ -21,6 +22,7 @@ Future<void> zapttanIsCikar(
   BuildContext context,
   Belge b, {
   Uint8List? veri,
+  Durusma? durusma,
 }) async {
   final depo = context.depo;
   final dosya = depo.dosya(b.dosyaId);
@@ -45,20 +47,24 @@ Future<void> zapttanIsCikar(
     if (yapistirilan == null || !context.mounted) return;
     metin = yapistirilan;
   }
-  final kayit = zabitIsle(depo, dosya, metin);
+  final kayit = zabitIsle(depo, dosya, metin, durusma: durusma);
   await Navigator.of(context).push(
     MaterialPageRoute(builder: (_) => ZabitSonucSayfasi(kayit, dosya: dosya)),
   );
 }
 
 /// Belge yüklemeden yalnızca yapıştırılan metinle çalışır.
-Future<void> zabitMetniIle(BuildContext context, String dosyaId) async {
+Future<void> zabitMetniIle(
+  BuildContext context,
+  String dosyaId, {
+  Durusma? durusma,
+}) async {
   final depo = context.depo;
   final dosya = depo.dosya(dosyaId);
   if (dosya == null) return;
   final metin = await zabitMetniSor(context);
   if (metin == null || !context.mounted) return;
-  final kayit = zabitIsle(depo, dosya, metin);
+  final kayit = zabitIsle(depo, dosya, metin, durusma: durusma);
   await Navigator.of(context).push(
     MaterialPageRoute(builder: (_) => ZabitSonucSayfasi(kayit, dosya: dosya)),
   );
@@ -357,6 +363,91 @@ class ZabitSonucSayfasi extends StatelessWidget {
     kayit.eklenenIsler.add((m, yeni));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Takip için takvime eklendi.')),
+    );
+  }
+}
+
+/// Zabıt dosyası yükleyip işleri çıkarır (belge "Duruşma zaptı" olarak kaydedilir).
+Future<void> zabitYukle(
+  BuildContext context,
+  String dosyaId, {
+  Durusma? durusma,
+}) async {
+  final b = await belgeYukle(
+    context,
+    dosyaId,
+    tur: 'Duruşma zaptı',
+    zabitIsle: false,
+  );
+  if (b == null || !context.mounted) return;
+  await zapttanIsCikar(context, b, durusma: durusma);
+}
+
+/// Duruşma sonrası belirgin "zaptı ekle" kutusu.
+class ZabitKutusu extends StatelessWidget {
+  final String dosyaId;
+  final Durusma? durusma;
+  final VoidCallback? bitti;
+  const ZabitKutusu({
+    super.key,
+    required this.dosyaId,
+    this.durusma,
+    this.bitti,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: const Color(0xFFE8EAF6),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.playlist_add_check, color: Color(0xFF3F51B5)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Duruşma zaptını ekleyin, yapılacakları otomatik çıkarayım',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Size verilen süreler ve sonraki duruşma takviminize kaydedilir.',
+              style: TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: () async {
+                    await zabitYukle(context, dosyaId, durusma: durusma);
+                    bitti?.call();
+                  },
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text('Zabıt dosyası seç'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await zabitMetniIle(context, dosyaId, durusma: durusma);
+                    bitti?.call();
+                  },
+                  icon: const Icon(Icons.content_paste),
+                  label: const Text('Metni yapıştır'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
