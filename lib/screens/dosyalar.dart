@@ -4,6 +4,7 @@ import '../models.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import 'formlar.dart';
+import 'uyap_ekrani.dart';
 
 class DosyalarEkrani extends StatefulWidget {
   const DosyalarEkrani({super.key});
@@ -66,6 +67,12 @@ class _DosyalarEkraniState extends State<DosyalarEkrani> {
       appBar: AppBar(
         title: Text(arsiv ? 'Arşiv' : 'Dosyalar'),
         actions: [
+          IconButton(
+            tooltip: 'UYAP\'tan dosya ve duruşma çek',
+            icon: const Icon(Icons.account_balance_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const UyapEkrani())),
+          ),
           PopupMenuButton<_Siralama>(
             tooltip: 'Sırala',
             icon: const Icon(Icons.sort),

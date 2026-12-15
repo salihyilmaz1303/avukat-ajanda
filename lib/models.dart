@@ -343,6 +343,9 @@ class Is {
   DateTime sonGun;
   bool kesin;
   bool tamamlandi;
+  // Otomatik yakalanan tebligatlar için: 'e-posta', 'sms', 'uets' (+ ile)
+  String? kaynak;
+  String? kaynakMetni;
 
   Is({
     required this.id,
@@ -355,7 +358,11 @@ class Is {
     required this.sonGun,
     this.kesin = false,
     this.tamamlandi = false,
+    this.kaynak,
+    this.kaynakMetni,
   });
+
+  bool get otomatik => kaynak != null;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -368,6 +375,8 @@ class Is {
     'sonGun': _iso(sonGun),
     'kesin': kesin,
     'tamamlandi': tamamlandi,
+    if (kaynak != null) 'kaynak': kaynak,
+    if (kaynakMetni != null) 'kaynakMetni': kaynakMetni,
   };
 
   factory Is.fromJson(Map<String, dynamic> j) => Is(
@@ -381,6 +390,8 @@ class Is {
     sonGun: _date(j['sonGun'])!,
     kesin: j['kesin'] ?? false,
     tamamlandi: j['tamamlandi'] ?? false,
+    kaynak: j['kaynak'],
+    kaynakMetni: j['kaynakMetni'],
   );
 }
 

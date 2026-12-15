@@ -53,6 +53,7 @@ dependencies:
   googleapis_auth: ^2.4.0
   extension_google_sign_in_as_googleapis_auth: ^3.0.0
   webview_flutter: ^4.14.1
+  local_auth: ^3.0.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

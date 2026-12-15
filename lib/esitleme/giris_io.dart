@@ -4,13 +4,11 @@ import 'dart:io';
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart' show GoogleSignIn;
 import 'package:googleapis/drive/v3.dart' show DriveApi;
+import 'package:googleapis/gmail/v1.dart' show GmailApi;
 import 'package:googleapis_auth/auth_io.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-const _kimlikAnahtari = 'drive_kimlik_v1';
-const kapsamlar = [DriveApi.driveAppdataScope];
 
 /// Masaüstü OAuth istemcisi. Gizli anahtar depoda tutulmaz; derleme sırasında
 /// GitHub Actions sırrından (--dart-define) verilir.
@@ -22,8 +20,22 @@ final _masaustuIstemci = ClientId(_masaustuKimlik, _masaustuSir);
 
 /// Google hesabıyla oturum. Android'de Google Play hizmetleri,
 /// Windows'ta tarayıcıda onay (yerel geri dönüş adresi) kullanılır.
-class DriveGiris {
-  static bool get destekleniyor =>
+class GoogleIzin {
+  final String _kimlikAnahtari;
+  final String _bagliAnahtari;
+  final List<String> kapsamlar;
+  const GoogleIzin._(this._kimlikAnahtari, this._bagliAnahtari, this.kapsamlar);
+
+  static const drive = GoogleIzin._('drive_kimlik_v1', 'drive_bagli', [
+    DriveApi.driveAppdataScope,
+  ]);
+  static const gmail = GoogleIzin._('gmail_kimlik_v1', 'gmail_bagli', [
+    GmailApi.gmailReadonlyScope,
+  ]);
+
+  bool get destekleniyor => GoogleIzin.platformDestekli;
+
+  static bool get platformDestekli =>
       !Platform.environment.containsKey('FLUTTER_TEST') &&
       (Platform.isAndroid || (Platform.isWindows && _masaustuSir.isNotEmpty));
 
@@ -35,10 +47,10 @@ class DriveGiris {
   }
 
   /// Daha önce izin verildiyse kullanıcıya bir şey sormadan istemci döner.
-  static Future<http.Client?> sessizIstemci() async {
+  Future<http.Client?> sessizIstemci() async {
     if (!destekleniyor) return null;
     final p = await SharedPreferences.getInstance();
-    if (p.getBool('drive_bagli') != true) return null;
+    if (p.getBool(_bagliAnahtari) != true) return null;
     if (Platform.isAndroid) {
       await _gsi();
       final a = await GoogleSignIn.instance.authorizationClient
@@ -59,7 +71,7 @@ class DriveGiris {
   }
 
   /// Kullanıcıdan izin ister (hesap seçimi / tarayıcıda onay).
-  static Future<http.Client> girisYap() async {
+  Future<http.Client> girisYap() async {
     final p = await SharedPreferences.getInstance();
     http.Client c;
     if (Platform.isAndroid) {
@@ -86,19 +98,28 @@ class DriveGiris {
       );
       c = ac;
     }
-    await p.setBool('drive_bagli', true);
+    await p.setBool(_bagliAnahtari, true);
     return c;
   }
 
-  static Future<void> cikisYap() async {
+  Future<void> cikisYap() async {
     final p = await SharedPreferences.getInstance();
     await p.remove(_kimlikAnahtari);
-    await p.setBool('drive_bagli', false);
+    await p.setBool(_bagliAnahtari, false);
     if (Platform.isAndroid) {
       try {
         await _gsi();
-        await GoogleSignIn.instance.disconnect();
+        await GoogleSignIn.instance.signOut();
       } catch (_) {}
     }
   }
+}
+
+/// Eski adlandırma: Drive eşitlemesi.
+class DriveGiris {
+  static bool get destekleniyor => GoogleIzin.drive.destekleniyor;
+  static Future<http.Client?> sessizIstemci() =>
+      GoogleIzin.drive.sessizIstemci();
+  static Future<http.Client> girisYap() => GoogleIzin.drive.girisYap();
+  static Future<void> cikisYap() => GoogleIzin.drive.cikisYap();
 }

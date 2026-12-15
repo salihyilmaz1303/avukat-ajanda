@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'models.dart';
 import 'store.dart';
 import 'tercihler.dart';
 import 'tarih.dart';
@@ -319,6 +320,22 @@ class Bildirimler {
       }
     }
     return l;
+  }
+
+  /// E-posta / SMS'ten yakalanan yeni tebligatlar için anında bildirim.
+  Future<void> tebligatGeldi(Depo depo, List<Is> l) async {
+    if (!_hazir) return;
+    var id = 2000;
+    for (final i in l.take(5)) {
+      await _eklenti.show(
+        id: id++,
+        title: 'UETS: yeni tebligat',
+        body:
+            '${i.baslik}${i.tebligTarihi == null ? '' : ' · tebliğ ${gunFmt(i.tebligTarihi!)}'}',
+        notificationDetails: _detay,
+        payload: 'is:${i.id}',
+      );
+    }
   }
 
   /// Ayarlar'daki "Deneme bildirimi" için.

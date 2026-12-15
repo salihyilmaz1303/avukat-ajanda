@@ -7,13 +7,13 @@ import '../bildirim.dart';
 import '../esitleme/esitleyici.dart';
 import '../guncelleme.dart';
 import '../ortak.dart';
+import '../oto_yedek.dart';
 import '../tarih.dart';
 import '../tema.dart';
-import '../tercihler.dart';
-import 'formlar.dart';
+import 'ayar_bolumleri.dart';
 import 'kisiler.dart';
 import 'tercih_ekranlari.dart';
-import 'uets_ekrani.dart';
+import 'yedekler_ekrani.dart';
 
 class AyarlarEkrani extends StatelessWidget {
   const AyarlarEkrani({super.key});
@@ -53,6 +53,7 @@ class AyarlarEkrani extends StatelessWidget {
         return;
       }
       final metin = utf8.decode(await f.readAsBytes());
+      await OtoYedek.al(depo, 'geri-yukleme-oncesi');
       depo.jsondanYukle(metin);
       if (context.mounted) _mesaj(context, 'Yedek geri yüklendi.');
     } catch (e) {
@@ -83,50 +84,14 @@ class AyarlarEkrani extends StatelessWidget {
           const _BildirimAyari(),
           const BolumBasligi('Görünüm'),
           const GorunumAyarlari(),
+          const BolumBasligi('Güvenlik'),
+          const GuvenlikAyarlari(),
           const BolumBasligi('UETS (e-tebligat)'),
-          ListenableBuilder(
-            listenable: Tercihler.ornek,
-            builder: (context, _) => ListTile(
-              leading: const Icon(Icons.link),
-              title: const Text('UETS giriş adresi'),
-              subtitle: Text(Tercihler.ornek.uetsAdresi),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: () async {
-                final c = TextEditingController(
-                  text: Tercihler.ornek.uetsAdresi,
-                );
-                final v = await showDialog<String>(
-                  context: context,
-                  builder: (d) => AlertDialog(
-                    title: const Text('UETS giriş adresi'),
-                    content: TextField(
-                      controller: c,
-                      decoration: kutu('Adres'),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () =>
-                            Navigator.pop(d, Tercihler.varsayilanUets),
-                        child: const Text('Varsayılan'),
-                      ),
-                      FilledButton(
-                        onPressed: () => Navigator.pop(d, c.text),
-                        child: const Text('Kaydet'),
-                      ),
-                    ],
-                  ),
-                );
-                if (v != null) Tercihler.ornek.uetsAdresiAyarla = v;
-              },
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.cloud_download_outlined),
-            title: const Text('UETS\'den tebligat al'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const UetsEkrani())),
-          ),
+          const UetsAyarlari(),
+          const BolumBasligi('UYAP'),
+          const UyapAyarlari(),
+          const BolumBasligi('Yardım'),
+          const YardimAyarlari(),
           const BolumBasligi('Eşitleme'),
           const _EsitlemeAyari(),
           const BolumBasligi('Yedek'),
@@ -146,6 +111,18 @@ class AyarlarEkrani extends StatelessWidget {
             ),
             onTap: () => _geriYukle(context),
           ),
+          if (OtoYedek.destekleniyor)
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('Otomatik yedekler'),
+              subtitle: const Text(
+                'Her gün ve her güncellemeden önce alınır; buradan geri dönebilirsiniz',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const OtoYedeklerEkrani()),
+              ),
+            ),
           const BolumBasligi('Veri'),
           ListTile(
             leading: const Icon(Icons.info_outline),
@@ -180,8 +157,9 @@ class AyarlarEkrani extends StatelessWidget {
                     'Bu cihazdaki tüm dosya, duruşma, iş ve kişiler silinecek. Emin misiniz?',
                   ) &&
                   context.mounted) {
+                await OtoYedek.al(depo, 'geri-yukleme-oncesi');
                 depo.hepsiniSil();
-                _mesaj(context, 'Tüm veriler silindi.');
+                if (context.mounted) _mesaj(context, 'Tüm veriler silindi.');
               }
             },
           ),

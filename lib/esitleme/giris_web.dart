@@ -8,3 +8,14 @@ class DriveGiris {
       Future.error(UnsupportedError('Bu sürümde desteklenmiyor'));
   static Future<void> cikisYap() async {}
 }
+
+class GoogleIzin {
+  const GoogleIzin._();
+  static const drive = GoogleIzin._();
+  static const gmail = GoogleIzin._();
+  bool get destekleniyor => false;
+  Future<http.Client?> sessizIstemci() async => null;
+  Future<http.Client> girisYap() =>
+      Future.error(UnsupportedError('Bu sürümde desteklenmiyor'));
+  Future<void> cikisYap() async {}
+}

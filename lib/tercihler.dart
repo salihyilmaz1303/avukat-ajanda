@@ -24,8 +24,23 @@ class Tercihler extends ChangeNotifier {
   int acilisSekmesi = 0; // 0 Ana sayfa, 1 Takvim, 2 Dosyalar, 3 Yapılacaklar
   int yaklasanGun = 7; // ana sayfada "yaklaşan süreler" aralığı
 
+  // Güvenlik
+  bool kilit = false; // parmak izi / Windows Hello
+  int kilitDakika = 1; // arka planda bu kadar kaldıysa yeniden sor
+
+  // Otomatik tebligat yakalama
+  bool epostaTakip = false;
+  bool smsTakip = false;
+  String epostaSorgusu = varsayilanEpostaSorgusu;
+  static const varsayilanEpostaSorgusu =
+      '(UETS OR "elektronik tebligat" OR "e-tebligat") newer_than:14d';
+
+  // UYAP
+  static const varsayilanUyap = 'https://avukatbeta.uyap.gov.tr';
+  String uyapAdresi = varsayilanUyap;
+
   // UETS
-  static const varsayilanUets = 'https://etebligat.ptt.gov.tr';
+  static const varsayilanUets = 'https://www.etebligat.gov.tr';
   String uetsAdresi = varsayilanUets;
 
   Future<void> yukle() async {
@@ -43,6 +58,15 @@ class Tercihler extends ChangeNotifier {
     acilisSekmesi = (p.getInt('t_acilisSekmesi') ?? acilisSekmesi).clamp(0, 3);
     yaklasanGun = p.getInt('t_yaklasanGun') ?? yaklasanGun;
     uetsAdresi = p.getString('t_uetsAdresi') ?? uetsAdresi;
+    if (uetsAdresi.contains('etebligat.ptt.gov.tr')) {
+      uetsAdresi = varsayilanUets; // 0.3.11'deki hatalı adres
+    }
+    uyapAdresi = p.getString('t_uyapAdresi') ?? uyapAdresi;
+    kilit = p.getBool('t_kilit') ?? kilit;
+    kilitDakika = p.getInt('t_kilitDakika') ?? kilitDakika;
+    epostaTakip = p.getBool('t_epostaTakip') ?? epostaTakip;
+    smsTakip = p.getBool('t_smsTakip') ?? smsTakip;
+    epostaSorgusu = p.getString('t_epostaSorgusu') ?? epostaSorgusu;
   }
 
   Future<void> _int(String k, int v) async {
@@ -67,6 +91,22 @@ class Tercihler extends ChangeNotifier {
   set animasyonlarAyarla(bool v) => _bool('animasyonlar', animasyonlar = v);
   set acilisSekmesiAyarla(int v) => _int('acilisSekmesi', acilisSekmesi = v);
   set yaklasanGunAyarla(int v) => _int('yaklasanGun', yaklasanGun = v);
+  set kilitAyarla(bool v) => _bool('kilit', kilit = v);
+  set kilitDakikaAyarla(int v) => _int('kilitDakika', kilitDakika = v);
+  set epostaTakipAyarla(bool v) => _bool('epostaTakip', epostaTakip = v);
+  set smsTakipAyarla(bool v) => _bool('smsTakip', smsTakip = v);
+  set epostaSorgusuAyarla(String v) {
+    epostaSorgusu = v.trim().isEmpty ? varsayilanEpostaSorgusu : v.trim();
+    notifyListeners();
+    _p?.setString('t_epostaSorgusu', epostaSorgusu);
+  }
+
+  set uyapAdresiAyarla(String v) {
+    uyapAdresi = v.trim().isEmpty ? varsayilanUyap : v.trim();
+    notifyListeners();
+    _p?.setString('t_uyapAdresi', uyapAdresi);
+  }
+
   set uetsAdresiAyarla(String v) {
     uetsAdresi = v.trim().isEmpty ? varsayilanUets : v.trim();
     notifyListeners();

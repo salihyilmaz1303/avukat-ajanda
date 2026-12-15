@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../belge_deposu.dart';
+import '../oto_yedek.dart';
 import '../store.dart';
 import 'birlestir.dart';
 import 'giris.dart';
@@ -175,6 +176,7 @@ class Esitleyici extends ChangeNotifier {
     final taban = tabanHam == null
         ? null
         : jsonDecode(tabanHam) as Map<String, dynamic>;
+    if (taban == null) await OtoYedek.al(depo, 'esitleme-oncesi');
     final yerel = jsonDecode(jsonEncode(depo.toJson())) as Map<String, dynamic>;
     final birlesik = ucYolluBirlestir(taban, yerel, uzak);
     final imza = icerikImzasi(birlesik);

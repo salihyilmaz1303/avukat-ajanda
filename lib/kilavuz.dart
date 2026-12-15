@@ -1,0 +1,286 @@
+// Uygulama içi kullanım kılavuzu ve "Adalet Terazisi" yardımcısının
+// internetsiz cevap motoru (anahtar kelime eşleştirme).
+
+class KilavuzMaddesi {
+  final String baslik;
+  final String metin;
+  final List<String> anahtarlar;
+  final String? hedef; // yardim.dart'taki ekran kimliği
+  final String? hedefEtiketi;
+  const KilavuzMaddesi(
+    this.baslik,
+    this.metin,
+    this.anahtarlar, {
+    this.hedef,
+    this.hedefEtiketi,
+  });
+}
+
+const kilavuz = <KilavuzMaddesi>[
+  KilavuzMaddesi(
+    'Yeni dosya ekleme',
+    'Dosyalar sekmesinde sağ alttaki + düğmesine basın. Esas no, mahkeme, '
+        'müvekkil ve müvekkil sıfatını (davacı, davalı vb.) girin. Müvekkil '
+        'sıfatı, zabıttan iş çıkarırken hangi sürenin size ait olduğunu '
+        'anlamak için kullanılır.',
+    ['dosya', 'ekle', 'yeni', 'dava', 'esas', 'oluştur', 'aç'],
+    hedef: 'dosyalar',
+    hedefEtiketi: 'Dosyalara git',
+  ),
+  KilavuzMaddesi(
+    'Duruşma ekleme ve sonuç girme',
+    'Dosyanın Duruşmalar sekmesinden "Duruşma ekle" ile tarih, saat ve salonu '
+        'girin. Duruşma geçince ana sayfada "Sonuç girilmedi" listesinde çıkar; '
+        '"Sonuç gir" ile ara kararı yazar, sonraki duruşmayı ve verilen süreyi '
+        'eklersiniz.',
+    ['duruşma', 'sonuç', 'ara karar', 'celse', 'ertele', 'tarih', 'salon'],
+  ),
+  KilavuzMaddesi(
+    'Zapttan yapılacakları otomatik çıkarma',
+    'Duruşmadan çıkınca "Sonuç gir" ekranındaki kutudan zabıt dosyasını '
+        '(PDF, UYAP .udf veya Word) seçin ya da metnini yapıştırın. Uygulama '
+        '"GEREĞİ DÜŞÜNÜLDÜ" maddelerini okur; size verilen süreleri ve sonraki '
+        'duruşmayı takviminize kaydeder, karşı tarafa verilen süreleri ayrıca '
+        'listeler. Taranmış PDF\'lerde metin okunamaz, metni yapıştırın.',
+    [
+      'zabıt',
+      'zapt',
+      'zaptı',
+      'tutanak',
+      'gereği düşünüldü',
+      'otomatik',
+      'iş çıkar',
+      'pdf',
+      'udf',
+    ],
+  ),
+  KilavuzMaddesi(
+    'Süre hesabı nasıl yapılır?',
+    'Süre, tebliğ tarihinden başlar. Gün süreleri ertesi günden sayılır; '
+        'hafta ve ay süreleri aynı gün adına/tarihine denk gelir. Son gün hafta '
+        'sonu veya resmi tatile denk gelirse ilk iş gününe kayar. Adli tatile '
+        '(20 Temmuz - 31 Ağustos) denk gelen süreler için uyarı gösterilir. '
+        'Hesap öneridir, kesin süreleri mutlaka kontrol edin.',
+    [
+      'süre',
+      'hesap',
+      'son gün',
+      'tatil',
+      'adli tatil',
+      'bayram',
+      'kesin süre',
+      'hafta',
+      'ay',
+    ],
+  ),
+  KilavuzMaddesi(
+    'Tebligat geldi: son günü hesaplama',
+    'Yapılacaklar ekranındaki zarf simgesine ya da ana sayfadaki + menüsünde '
+        '"Tebligat geldi"ye basın. Hazır sürelerden birini (cevap dilekçesi, '
+        'istinaf vb.) seçin. E-tebligatsa "UETS" anahtarını açıp UETS\'ye ulaştığı '
+        'günü girin; tebliğ tarihi otomatik olarak 5 gün sonrası hesaplanır.',
+    ['tebligat', 'tebliğ', 'geldi', 'cevap', 'istinaf', 'temyiz', 'son gün'],
+    hedef: 'tebligat',
+    hedefEtiketi: 'Tebligat gir',
+  ),
+  KilavuzMaddesi(
+    'UETS\'den tebligatları çekme',
+    'Yapılacaklar ekranındaki bulut simgesine basın. Telefonda UETS uygulama '
+        'içinde açılır: e-Devlet, e-imza veya mobil imza ile giriş yapıp tebligat '
+        'listesinde "Tebligatları oku"ya basın. Bilgisayarda UETS tarayıcıda '
+        'açılır; listeyi kopyalayıp uygulamaya yapıştırırsınız. Bulunan her '
+        'tebligat için "Süre ekle" ile süreyi seçersiniz.',
+    [
+      'uets',
+      'e-tebligat',
+      'elektronik tebligat',
+      'çek',
+      'giriş',
+      'mobil imza',
+      'e-devlet',
+    ],
+    hedef: 'uets',
+    hedefEtiketi: 'UETS\'yi aç',
+  ),
+  KilavuzMaddesi(
+    'E-posta ve SMS\'ten otomatik tebligat yakalama',
+    'Ayarlar → UETS bölümünden Gmail\'i bağlayın ve/veya SMS takibini açın. '
+        'UETS\'den "adınıza tebligat ulaştı" bildirimi geldiğinde uygulama '
+        'kendiliğinden "UETS tebligatı geldi" kaydı açar ve tebliğ tarihini '
+        'hesaplar. Aynı tebligat hem e-posta hem SMS ile gelirse tek kayıt '
+        'olur. Hatalı kayıtları "Otomatik yakalanan tebligatlar" ekranından '
+        'silebilirsiniz. Kontrol uygulama açıkken birkaç dakikada bir yapılır.',
+    [
+      'e-posta',
+      'eposta',
+      'mail',
+      'gmail',
+      'sms',
+      'mesaj',
+      'otomatik',
+      'yakala',
+    ],
+    hedef: 'otomatik',
+    hedefEtiketi: 'Yakalanan tebligatlar',
+  ),
+  KilavuzMaddesi(
+    'UYAP\'tan dosya ve duruşma çekme',
+    'Dosyalar ekranındaki banka simgesine basın. UYAP Avukat Portalı\'na '
+        'e-imza veya mobil imza ile girin; "Dosya Sorgulama" ya da "Duruşma '
+        'Sorgulama" listesini açıp "Dosyaları oku"ya basın. Uygulamada olmayan '
+        'dosyaları ve yeni duruşmaları tek tıkla eklersiniz.',
+    ['uyap', 'portal', 'dosya çek', 'duruşma çek', 'e-imza', 'aktar'],
+    hedef: 'uyap',
+    hedefEtiketi: 'UYAP\'ı aç',
+  ),
+  KilavuzMaddesi(
+    'Belge (PDF) yükleme',
+    'Dosyanın Belgeler sekmesinde "Belge yükle" ile dilekçe, ara karar, '
+        'bilirkişi raporu gibi belgeleri ekleyin. Türüne göre gruplanır; '
+        'açabilir veya indirebilirsiniz.',
+    ['belge', 'pdf', 'yükle', 'dilekçe', 'rapor', 'indir', 'dosya ekle'],
+  ),
+  KilavuzMaddesi(
+    'Masraf, avans ve ücret takibi',
+    'Dosyanın "Masraf / Ücret" sekmesinde harç, avans ve diğer masrafları '
+        'makbuzuyla ekleyin. Ücret anlaşması ve taksitleri girerseniz kalan '
+        'alacak ve vade tarihleri hesaplanır; müvekkilden istenecek toplam '
+        'otomatik çıkar.',
+    [
+      'masraf',
+      'harç',
+      'avans',
+      'ücret',
+      'taksit',
+      'vekalet',
+      'para',
+      'makbuz',
+      'tahsilat',
+      'alacak',
+    ],
+  ),
+  KilavuzMaddesi(
+    'Bildirimler ve hatırlatmalar',
+    'Ayarlar → Bildirimler → "Bildirim zamanları"ndan süre bildiriminin '
+        'kaç gün önce başlayacağını ve saatini, duruşma ve taksit '
+        'hatırlatmalarını ayarlayın. Bildirime dokununca ilgili iş açılır.',
+    ['bildirim', 'hatırlat', 'alarm', 'uyarı', 'saat', 'gün önce'],
+    hedef: 'bildirim',
+    hedefEtiketi: 'Bildirim zamanları',
+  ),
+  KilavuzMaddesi(
+    'Telefon ve bilgisayar eşitlemesi (Google Drive)',
+    'Ayarlar → Eşitleme → "Bağlan" ile her iki cihazda da Google hesabınızı '
+        'bağlayın. Veriler Drive\'ınızda yalnızca bu uygulamanın görebildiği '
+        'gizli bir klasörde tutulur; değişiklikler birkaç saniye içinde '
+        'gönderilir, diğer cihaz birkaç dakika içinde alır.',
+    [
+      'eşitle',
+      'senkron',
+      'drive',
+      'google',
+      'telefon',
+      'bilgisayar',
+      'pc',
+      'aktar',
+    ],
+    hedef: 'ayarlar',
+    hedefEtiketi: 'Ayarlara git',
+  ),
+  KilavuzMaddesi(
+    'Yedekler ve geri yükleme',
+    'Uygulama her gün ilk açılışta ve her güncellemeden önce verilerinizi '
+        'otomatik yedekler. Ayarlar → Yedek → "Otomatik yedekler"den eski bir '
+        'hâle dönebilirsiniz. İsterseniz yedeği dosyaya da kaydedebilirsiniz.',
+    ['yedek', 'geri yükle', 'kayıp', 'silindi', 'eski', 'kurtar'],
+    hedef: 'yedekler',
+    hedefEtiketi: 'Otomatik yedekler',
+  ),
+  KilavuzMaddesi(
+    'Güncelleme',
+    'Uygulama her açılışta yeni sürüm olup olmadığına bakar. "Güncelle" '
+        'derseniz kendini günceller; "Bu sürümü atla" ile sorunlu bir sürümü '
+        'atlayabilirsiniz. Verileriniz güncellemeden etkilenmez.',
+    ['güncelle', 'sürüm', 'versiyon', 'yeni sürüm', 'kur'],
+  ),
+  KilavuzMaddesi(
+    'Parmak izi ile kilit',
+    'Ayarlar → Güvenlik bölümünden "Parmak izi ile kilit"i açın. Uygulama '
+        'açılışta ve belirlediğiniz süre arka planda kaldıktan sonra parmak '
+        'izi (bilgisayarda Windows Hello) ister. Parmak izi yoksa cihazın '
+        'kendi PIN\'i kullanılabilir.',
+    ['kilit', 'parmak', 'şifre', 'güvenlik', 'hello', 'yüz', 'pin'],
+    hedef: 'ayarlar',
+    hedefEtiketi: 'Ayarlara git',
+  ),
+  KilavuzMaddesi(
+    'Görünüm: yazı boyutu, açılış ekranı',
+    'Ayarlar → Görünüm bölümünden yazı boyutunu, uygulamanın hangi ekranla '
+        'açılacağını, ana sayfadaki yaklaşan süre aralığını ve animasyonları '
+        'ayarlayabilirsiniz.',
+    ['yazı', 'boyut', 'büyük', 'küçük', 'görünüm', 'animasyon', 'açılış'],
+    hedef: 'ayarlar',
+    hedefEtiketi: 'Ayarlara git',
+  ),
+  KilavuzMaddesi(
+    'Kişiler',
+    'Müvekkil, karşı taraf, karşı vekil, bilirkişi gibi kişileri Kişiler '
+        'ekranından ekleyin; dosyalara bağlayın. Kişiye dokununca telefon ve '
+        'e-postasına tek tıkla ulaşırsınız, müvekkilin tüm dosyaları ve '
+        'alacağı görünür.',
+    ['kişi', 'müvekkil', 'karşı taraf', 'telefon', 'rehber', 'bilirkişi'],
+  ),
+  KilavuzMaddesi(
+    'Takvim',
+    'Takvim sekmesi duruşmaları ve süre son günlerini ay görünümünde '
+        'renkli gösterir. Bir güne dokununca o günün listesi açılır.',
+    ['takvim', 'ajanda', 'ay', 'gün', 'program'],
+  ),
+  KilavuzMaddesi(
+    'Yapay zekâ asistanı',
+    'Yapay zekâ bölümü henüz kullanıma kapalıdır. İleride ücretsiz yapay '
+        'zekâ modelleriyle birlikte eklenecek.',
+    ['yapay zeka', 'yapay zekâ', 'ai', 'chatgpt', 'asistan', 'llm'],
+    hedef: 'yapayzeka',
+    hedefEtiketi: 'Yapay zekâ bölümü',
+  ),
+];
+
+String _sade(String s) => s
+    .replaceAll('İ', 'i')
+    .replaceAll('I', 'ı')
+    .toLowerCase()
+    .replaceAll('â', 'a')
+    .replaceAll(RegExp(r"[^a-zçğıöşü0-9\- ]"), ' ');
+
+/// Soruya en uygun kılavuz maddelerini (en iyi önce) döndürür.
+List<KilavuzMaddesi> kilavuzAra(String soru, {int adet = 3}) {
+  final s = _sade(soru);
+  final kelimeler = s
+      .split(RegExp(r'\s+'))
+      .where((k) => k.length >= 3)
+      .toList();
+  if (kelimeler.isEmpty) return const [];
+  final puanlar = <(KilavuzMaddesi, int)>[];
+  for (final m in kilavuz) {
+    var puan = 0;
+    for (final a in m.anahtarlar.map(_sade)) {
+      if (s.contains(a)) {
+        puan += a.contains(' ') ? 6 : 4;
+      } else if (kelimeler.any(
+        (k) =>
+            k.length >= 4 &&
+            (a.startsWith(k.substring(0, 4)) || k.startsWith(a)),
+      )) {
+        puan += 2;
+      }
+    }
+    final b = _sade(m.baslik);
+    for (final k in kelimeler) {
+      if (b.contains(k)) puan += 2;
+    }
+    if (puan > 0) puanlar.add((m, puan));
+  }
+  puanlar.sort((a, b) => b.$2.compareTo(a.$2));
+  return puanlar.take(adet).map((e) => e.$1).toList();
+}

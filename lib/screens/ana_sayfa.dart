@@ -6,6 +6,7 @@ import '../tarih.dart';
 import '../tema.dart';
 import 'formlar.dart';
 import 'uets_ekrani.dart';
+import 'uyap_ekrani.dart';
 
 class AnaSayfa extends StatelessWidget {
   const AnaSayfa({super.key});
@@ -190,6 +191,16 @@ class AnaSayfa extends StatelessWidget {
                 Navigator.of(
                   context,
                 ).push(MaterialPageRoute(builder: (_) => const DurusmaFormu()));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.account_balance_outlined),
+              title: const Text('UYAP\'tan dosya ve duruşma çek'),
+              onTap: () {
+                Navigator.pop(c);
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const UyapEkrani()));
               },
             ),
             ListTile(

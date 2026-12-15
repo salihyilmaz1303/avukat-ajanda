@@ -1,5 +1,7 @@
-- Bildirim zamanları: Ayarlar → Bildirimler → "Bildirim zamanları". Süreler için kaç gün önce başlayacağı, her gün mü, saati; duruşmadan kaç gün önce ve hangi saatte; taksit vadeleri için hatırlatma
-- Ayarlar'da yeni "Görünüm" bölümü: yazı boyutu, açılış ekranı, ana sayfadaki yaklaşan süre aralığı, animasyonlar
-- Açılışta adalet terazili karşılama animasyonu; bekleme ekranlarında sallanan terazi
-- Hakkında sayfası
-- UETS'den tebligat alma (ilk deneme): Yapılacaklar ekranındaki bulut simgesi veya Ayarlar → UETS. Telefonda UETS uygulama içinde açılır, giriş yapıp tebligat listesinde "Tebligatları oku"ya basın; bilgisayarda sayfa metnini kopyalayıp yapıştırın. Bulunan her tebligat için tebliğ tarihi (ulaşma + 5 gün) otomatik hesaplanır
+- UETS tebligatlarını otomatik yakalama: Ayarlar → UETS'den Gmail'i bağlayın ve/veya SMS takibini açın (Android). UETS bildirimi geldiğinde "UETS tebligatı geldi" kaydı açılır, tebliğ tarihi (ulaşma + 5 gün) hesaplanır ve bildirim gelir. Aynı tebligat e-posta ve SMS ile gelirse tek kayıt olur; hatalı kayıtlar "Otomatik yakalanan tebligatlar"dan silinir
+- UETS giriş adresi düzeltildi (www.etebligat.gov.tr); sayfa açılmazsa "Tekrar dene" / "Tarayıcıda aç"
+- UYAP'tan dosya ve duruşma çekme (ilk deneme): Dosyalar ekranındaki banka simgesi
+- Parmak izi / Windows Hello ile isteğe bağlı kilit: Ayarlar → Güvenlik
+- Otomatik yedek: her gün ve her güncellemeden önce; Ayarlar → Yedek → Otomatik yedekler
+- Kullanım kılavuzu ve köşedeki minik Adalet Terazisi: uygulamayla ilgili sorularınızı yanıtlar
+- Yapay zekâ asistanı bölümü (henüz kullanıma kapalı)

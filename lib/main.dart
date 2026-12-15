@@ -13,7 +13,11 @@ import 'screens/formlar.dart';
 import 'screens/kisiler.dart';
 import 'screens/takvim.dart';
 import 'screens/yapilacaklar.dart';
+import 'screens/yardim.dart';
 import 'animasyon.dart';
+import 'kilit.dart';
+import 'oto_yedek.dart';
+import 'tebligat/takipci.dart';
 import 'esitleme/esitleyici.dart';
 import 'store.dart';
 import 'tema.dart';
@@ -36,8 +40,14 @@ Future<void> main() async {
   if (ilk != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) => bildirimAc(depo, ilk));
   }
+  await OtoYedek.acilista(depo);
   try {
     await Esitleyici.ornek.baslat(depo);
+  } catch (_) {}
+  try {
+    final tk = TebligatTakipci.ornek;
+    tk.yeniKayitlar = (l) => b.tebligatGeldi(depo, l);
+    await tk.baslat(depo);
   } catch (_) {}
 }
 
@@ -88,7 +98,7 @@ class AvukatAjanda extends StatelessWidget {
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(Tercihler.ornek.yaziOlcegi),
             ),
-            child: child!,
+            child: KilitSarmal(child: child!),
           ),
         ),
         home: AcilisSarmal(goster: acilisAnimasyonu, child: const Kabuk()),
@@ -190,6 +200,10 @@ class _KabukState extends State<Kabuk> {
                     ],
                   ),
                 ),
+                trailing: const Padding(
+                  padding: EdgeInsets.only(top: 24),
+                  child: MiniTeraziDugmesi(),
+                ),
                 destinations: [
                   for (final h in _hedefler)
                     NavigationRailDestination(
@@ -209,7 +223,12 @@ class _KabukState extends State<Kabuk> {
     final mobil = [0, 1, 2, 3, 5];
     final idx = mobil.contains(secili) ? mobil.indexOf(secili) : 4;
     return Scaffold(
-      body: _hedefler[mobil[idx]].ekran,
+      body: Stack(
+        children: [
+          _hedefler[mobil[idx]].ekran,
+          const Positioned(left: 12, bottom: 12, child: MiniTeraziDugmesi()),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         indicatorColor: Renkler.menu[mobil[idx]].withValues(alpha: 0.18),
         selectedIndex: idx,
