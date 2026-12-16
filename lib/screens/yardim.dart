@@ -8,6 +8,8 @@ import '../tema.dart';
 import 'ayarlar.dart';
 import 'dosyalar.dart';
 import 'formlar.dart';
+import 'gorusmeler.dart';
+import 'tebligatlarim.dart';
 import 'tercih_ekranlari.dart';
 import 'uets_ekrani.dart';
 import 'uyap_ekrani.dart';
@@ -21,6 +23,8 @@ void hedefAc(BuildContext context, String hedef) {
     'uets' => const UetsEkrani(),
     'uyap' => const UyapEkrani(),
     'otomatik' => const OtomatikTebligatlarEkrani(),
+    'tebligatlarim' => const TebligatlarimEkrani(),
+    'gorusmeler' => const GorusmelerEkrani(),
     'bildirim' => BildirimZamanlariEkrani(
       android: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
     ),

@@ -10,8 +10,18 @@ const dosyaTurleri = [
   'İdare',
   'İcra',
   'Arabuluculuk',
+  'Danışmanlık',
+  'Sözleşme hazırlama',
   'Diğer',
 ];
+
+/// Mahkemesi ve esas numarası olmayabilecek iş türleri.
+const davasizTurler = {
+  'Danışmanlık',
+  'Sözleşme hazırlama',
+  'Arabuluculuk',
+  'Diğer',
+};
 const dosyaDurumlari = [
   'Derdest',
   'Karar verildi',
@@ -51,6 +61,7 @@ const belgeTurleri = [
   'İstinaf (BAM) kararı',
   'Yargıtay kararı',
   'Tebligat',
+  'Tebligat üst yazısı',
   'Makbuz',
   'Diğer',
 ];
@@ -114,6 +125,21 @@ class Dosya {
        karsiTarafIds = karsiTarafIds ?? [],
        etiketler = etiketler ?? [];
 
+  /// Mahkemesi ve esas numarası olmayan iş (danışmanlık, sözleşme vb.).
+  bool get davasiz => esasNo.trim().isEmpty && mahkeme.trim().isEmpty;
+
+  /// Listelerde kalın yazılan ilk satır.
+  String get ustBaslik =>
+      esasNo.trim().isNotEmpty ? esasNo : (konu.trim().isNotEmpty ? konu : tur);
+
+  /// İkinci satır (mahkeme ya da iş türü).
+  String get altBaslik => mahkeme.trim().isNotEmpty ? mahkeme : tur;
+
+  /// Tek satırlık başlık.
+  String get baslik => davasiz
+      ? [tur, if (konu.trim().isNotEmpty) konu].join(': ')
+      : '$mahkeme $esasNo'.trim();
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'esasNo': esasNo,
@@ -174,6 +200,10 @@ class Belge {
   DateTime tarih;
   String dosyaAdi; // uygulama klasöründeki dosya adı
   int boyut;
+  // UETS'den gelen tebligat belgeleri için: aynı tebligatın belgeleri
+  // (tebligat + üst yazı) aynı gruptadır; bağlı süre kaydı.
+  String? tebligatGrubu;
+  String? isId;
 
   Belge({
     required this.id,
@@ -183,7 +213,12 @@ class Belge {
     required this.tarih,
     required this.dosyaAdi,
     this.boyut = 0,
+    this.tebligatGrubu,
+    this.isId,
   });
+
+  /// Dosyaya bağlanmamış belge (dosyaId boş).
+  bool get dosyasiz => dosyaId.isEmpty;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -193,6 +228,8 @@ class Belge {
     'tarih': _iso(tarih),
     'dosyaAdi': dosyaAdi,
     'boyut': boyut,
+    if (tebligatGrubu != null) 'tebligatGrubu': tebligatGrubu,
+    if (isId != null) 'isId': isId,
   };
 
   factory Belge.fromJson(Map<String, dynamic> j) => Belge(
@@ -203,6 +240,8 @@ class Belge {
     tarih: _date(j['tarih'])!,
     dosyaAdi: j['dosyaAdi'] ?? '',
     boyut: j['boyut'] ?? 0,
+    tebligatGrubu: j['tebligatGrubu'],
+    isId: j['isId'],
   );
 }
 
@@ -482,3 +521,85 @@ class Not {
     sabit: j['sabit'] ?? false,
   );
 }
+
+/// Müvekkil görüşme kaydı: soru-cevap listesi.
+class Gorusme {
+  String id;
+  DateTime tarih;
+  String? kisiId; // müvekkil
+  String? dosyaId;
+  String baslik;
+  List<SoruCevap> sorular;
+  String not;
+
+  Gorusme({
+    required this.id,
+    required this.tarih,
+    this.kisiId,
+    this.dosyaId,
+    this.baslik = '',
+    List<SoruCevap>? sorular,
+    this.not = '',
+  }) : sorular = sorular ?? [];
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'tarih': _iso(tarih),
+    'kisiId': kisiId,
+    'dosyaId': dosyaId,
+    'baslik': baslik,
+    'sorular': sorular.map((e) => e.toJson()).toList(),
+    'not': not,
+  };
+
+  factory Gorusme.fromJson(Map<String, dynamic> j) => Gorusme(
+    id: j['id'],
+    tarih: _date(j['tarih']) ?? DateTime.now(),
+    kisiId: j['kisiId'],
+    dosyaId: j['dosyaId'],
+    baslik: j['baslik'] ?? '',
+    sorular: ((j['sorular'] as List?) ?? const [])
+        .map((e) => SoruCevap.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList(),
+    not: j['not'] ?? '',
+  );
+}
+
+class SoruCevap {
+  String soru;
+  String cevap;
+  SoruCevap({required this.soru, this.cevap = ''});
+  Map<String, dynamic> toJson() => {'soru': soru, 'cevap': cevap};
+  factory SoruCevap.fromJson(Map<String, dynamic> j) =>
+      SoruCevap(soru: j['soru'] ?? '', cevap: j['cevap'] ?? '');
+}
+
+/// Avukatın düzenleyebildiği görüşme soru şablonu.
+class GorusmeSablonu {
+  String id;
+  String ad;
+  List<String> sorular;
+  GorusmeSablonu({required this.id, required this.ad, List<String>? sorular})
+    : sorular = sorular ?? [];
+  Map<String, dynamic> toJson() => {'id': id, 'ad': ad, 'sorular': sorular};
+  factory GorusmeSablonu.fromJson(Map<String, dynamic> j) => GorusmeSablonu(
+    id: j['id'],
+    ad: j['ad'] ?? '',
+    sorular: List<String>.from(j['sorular'] ?? const []),
+  );
+}
+
+const varsayilanGorusmeSorulari = [
+  'Müvekkilin adı soyadı, T.C. kimlik no ve iletişim bilgileri',
+  'Karşı taraf kim? (ad, adres, varsa vekili)',
+  'Olay nedir? Kısaca ne oldu?',
+  'Olay ne zaman ve nerede oldu?',
+  'Elinizde hangi belgeler var? (sözleşme, yazışma, fatura, fotoğraf)',
+  'Tanık var mı? Kimler?',
+  'Daha önce bu konuda dava, icra takibi ya da şikâyet oldu mu?',
+  'Size bir tebligat ya da ihtarname geldi mi? Ne zaman?',
+  'Talebiniz ve beklentiniz nedir?',
+  'Uyuşmazlığın parasal değeri nedir?',
+  'Arabuluculuğa başvuruldu mu?',
+  'Ücret ve masraf konusunda konuşulanlar',
+];

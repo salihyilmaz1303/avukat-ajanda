@@ -84,12 +84,15 @@ const kilavuz = <KilavuzMaddesi>[
     hedefEtiketi: 'Tebligat gir',
   ),
   KilavuzMaddesi(
-    'UETS\'den tebligatları çekme',
-    'Yapılacaklar ekranındaki bulut simgesine basın. Telefonda UETS uygulama '
-        'içinde açılır: e-Devlet, e-imza veya mobil imza ile giriş yapıp tebligat '
-        'listesinde "Tebligatları oku"ya basın. Bilgisayarda UETS tarayıcıda '
-        'açılır; listeyi kopyalayıp uygulamaya yapıştırırsınız. Bulunan her '
-        'tebligat için "Süre ekle" ile süreyi seçersiniz.',
+    'UETS\'den tebligat çekme',
+    'Yapılacaklar ekranındaki bulut simgesine basın; UETS uygulamanın içinde '
+        '(telefonda ve bilgisayarda) açılır. e-Devlet, e-imza veya mobil imza '
+        'ile girin ve "Tebligatları çek"e basın. Uygulama tebligat listesini '
+        'okur, açtığınız ya da indirdiğiniz tebligat ve üst yazı PDF\'lerini '
+        '"Tebligatlarım"a kaydeder, esas numarasından dosyayı bulur, '
+        'tebligattaki süreyi (ör. "2 hafta içinde") okuyup son günü '
+        'tebliğ tarihinden (UETS\'ye ulaşma + 5 gün) hesaplar. Süreyi '
+        '"Süreyi düzenle" ile değiştirebilirsiniz.',
     [
       'uets',
       'e-tebligat',
@@ -98,9 +101,43 @@ const kilavuz = <KilavuzMaddesi>[
       'giriş',
       'mobil imza',
       'e-devlet',
+      'üst yazı',
+      'tebligatlarım',
     ],
     hedef: 'uets',
     hedefEtiketi: 'UETS\'yi aç',
+  ),
+  KilavuzMaddesi(
+    'Tebligatlarım',
+    'UETS\'den çekilen her tebligat, belgeleri (tebligat + üst yazı), '
+        'bağlı olduğu dosya ve son günüyle birlikte burada durur. Dosya '
+        'bulunamadıysa "Dosyaya bağla" ile seçin; belge dosyanın Belgeler '
+        'sekmesine de eklenir.',
+    ['tebligatlarım', 'tebligat klasörü', 'üst yazı', 'tebligat pdf'],
+    hedef: 'tebligatlarim',
+    hedefEtiketi: 'Tebligatlarım\'ı aç',
+  ),
+  KilavuzMaddesi(
+    'Müvekkil görüşme kaydı',
+    'Ana sayfadaki + düğmesinden "Müvekkil görüşmesi"ni seçin ya da '
+        'müvekkilin kişi sayfasından "Görüşme kaydı ekle"ye basın. Hazır '
+        'sorular gelir; siz cevapları yazarsınız. Sonra görüşmeyi açınca '
+        'soru ve cevaplar numaralı ve okunaklı görünür, metni kopyalayabilirsiniz. '
+        'Soruları "Soru şablonları"ndan değiştirebilir, farklı konular için '
+        'yeni şablonlar açabilirsiniz.',
+    ['görüşme', 'müvekkil görüşme', 'soru', 'şablon', 'mülakat', 'cevap'],
+    hedef: 'gorusmeler',
+    hedefEtiketi: 'Görüşmelere git',
+  ),
+  KilavuzMaddesi(
+    'Danışmanlık ve sözleşme işleri',
+    'Esas numarası ve mahkemesi olmayan işler için ana sayfadaki + '
+        'düğmesinden "Danışmanlık / sözleşme işi"ni seçin ya da yeni dosyada '
+        'türü "Danışmanlık" veya "Sözleşme hazırlama" yapın. Esas no ve '
+        'mahkeme boş kalabilir; işin konusunu yazmanız yeterli.',
+    ['danışmanlık', 'sözleşme', 'esas no yok', 'mahkemesiz', 'hukuki görüş'],
+    hedef: 'dosyalar',
+    hedefEtiketi: 'Dosyalara git',
   ),
   KilavuzMaddesi(
     'E-posta ve SMS\'ten otomatik tebligat yakalama',
@@ -127,7 +164,7 @@ const kilavuz = <KilavuzMaddesi>[
     'UYAP\'tan dosya ve duruşma çekme',
     'Dosyalar ekranındaki banka simgesine basın. UYAP Avukat Portalı\'na '
         'e-imza veya mobil imza ile girin; "Dosya Sorgulama" ya da "Duruşma '
-        'Sorgulama" listesini açıp "Dosyaları oku"ya basın. Uygulamada olmayan '
+        'Sorgulama" listesini açıp "Dosyaları çek"e basın. Uygulamada olmayan '
         'dosyaları ve yeni duruşmaları tek tıkla eklersiniz.',
     ['uyap', 'portal', 'dosya çek', 'duruşma çek', 'e-imza', 'aktar'],
     hedef: 'uyap',

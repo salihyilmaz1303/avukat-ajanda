@@ -398,3 +398,16 @@ String _baslikCikar(String mt, RegExpMatch? sure) {
   final dur = RegExp(r'[,;]|\baksi\b').firstMatch(trKucuk(s));
   return _ilkHarfBuyuk(_kisalt(dur == null ? s : s.substring(0, dur.start)));
 }
+
+/// Metindeki ilk süre ifadesi ("2 hafta", "on beş gün"); (miktar, birim, eşleşme).
+(int, String, RegExpMatch)? sureBul(String kucukMetin) {
+  for (final m in _sureRe.allMatches(kucukMetin)) {
+    final n = _sayi(m.group(1)!);
+    if (n != null && n > 0 && n <= 365) return (n, m.group(2)!, m);
+  }
+  return null;
+}
+
+/// Süre içeren cümleden kısa iş başlığı.
+String sureliIsBasligi(String cumle, RegExpMatch sure) =>
+    _baslikCikar(cumle, sure);

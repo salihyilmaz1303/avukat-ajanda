@@ -4,6 +4,7 @@ import '../models.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import 'formlar.dart';
+import 'tebligatlarim.dart';
 import 'uets_ekrani.dart';
 
 class YapilacaklarEkrani extends StatefulWidget {
@@ -72,6 +73,13 @@ class _YapilacaklarEkraniState extends State<YapilacaklarEkrani> {
             icon: const Icon(Icons.cloud_download_outlined),
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const UetsEkrani())),
+          ),
+          IconButton(
+            tooltip: 'Tebligatlarım',
+            icon: const Icon(Icons.folder_special_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const TebligatlarimEkrani()),
+            ),
           ),
           IconButton(
             tooltip: 'Tebligat geldi',

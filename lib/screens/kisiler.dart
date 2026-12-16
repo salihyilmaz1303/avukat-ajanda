@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models.dart';
 import '../ortak.dart';
 import 'formlar.dart';
+import 'gorusmeler.dart';
 import 'para.dart';
 
 Future<void> _ac(BuildContext context, Uri uri) async {
@@ -81,7 +82,18 @@ class _KisilerEkraniState extends State<KisilerEkrani> {
             .toList()
           ..sort((a, b) => a.ad.compareTo(b.ad));
     return Scaffold(
-      appBar: AppBar(title: const Text('Kişiler')),
+      appBar: AppBar(
+        title: const Text('Kişiler'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const GorusmelerEkrani())),
+            icon: const Icon(Icons.record_voice_over_outlined),
+            label: const Text('Görüşmeler'),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () =>
             Navigator.of(context)
@@ -204,12 +216,22 @@ class KisiDetay extends StatelessWidget {
             const BolumBasligi('Hesap (tüm dosyaları)'),
             HesapOzeti.toplam(depo.muvekkilHesaplari(k.id)),
           ],
+          BolumBasligi('Görüşmeler (${depo.kisiGorusmeleri(k.id).length})'),
+          for (final g in depo.kisiGorusmeleri(k.id)) GorusmeSatiri(g),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => yeniGorusme(context, kisiId: k.id),
+              icon: const Icon(Icons.add),
+              label: const Text('Görüşme kaydı ekle'),
+            ),
+          ),
           BolumBasligi('Dosyaları (${dosyalar.length})'),
           if (dosyalar.isEmpty) const BosMesaj('Bağlı dosya yok.'),
           for (final d in dosyalar)
             ListTile(
               leading: const Icon(Icons.folder_outlined),
-              title: Text('${d.mahkeme} ${d.esasNo}'),
+              title: Text(d.baslik),
               subtitle: Text(d.konu),
               trailing: DurumEtiketi(d.durum),
               onTap: () => dosyayiAc(context, d.id),

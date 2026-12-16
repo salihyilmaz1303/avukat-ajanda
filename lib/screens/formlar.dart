@@ -69,7 +69,8 @@ InputDecoration kutu(String etiket, {String? ipucu}) => InputDecoration(
 // ------------------------------------------------------------------ Dosya
 class DosyaFormu extends StatefulWidget {
   final Dosya? dosya;
-  const DosyaFormu({super.key, this.dosya});
+  final String? tur;
+  const DosyaFormu({super.key, this.dosya, this.tur});
   @override
   State<DosyaFormu> createState() => _DosyaFormuState();
 }
@@ -89,6 +90,7 @@ class _DosyaFormuState extends State<DosyaFormu> {
             id: yeniId(),
             esasNo: '',
             mahkeme: '',
+            tur: widget.tur ?? 'Hukuk',
             acilisTarihi: DateTime.now(),
           )
         : Dosya.fromJson(m.toJson());
@@ -107,12 +109,14 @@ class _DosyaFormuState extends State<DosyaFormu> {
     final depo = context.depo;
     final esasNo = esas.text.trim();
     final mah = mahkeme.text.trim();
-    final cakisan = depo.dosyalar.any(
-      (x) =>
-          x.id != d.id &&
-          x.esasNo.toLowerCase() == esasNo.toLowerCase() &&
-          x.mahkeme.toLowerCase() == mah.toLowerCase(),
-    );
+    final cakisan =
+        esasNo.isNotEmpty &&
+        depo.dosyalar.any(
+          (x) =>
+              x.id != d.id &&
+              x.esasNo.toLowerCase() == esasNo.toLowerCase() &&
+              x.mahkeme.toLowerCase() == mah.toLowerCase(),
+        );
     if (cakisan) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -147,6 +151,8 @@ class _DosyaFormuState extends State<DosyaFormu> {
     Navigator.pop(context, hedef);
   }
 
+  bool get davasiz => davasizTurler.contains(d.tur);
+
   @override
   Widget build(BuildContext context) {
     final depo = context.depo;
@@ -157,33 +163,6 @@ class _DosyaFormuState extends State<DosyaFormu> {
       baslik: widget.dosya == null ? 'Yeni dosya' : 'Dosyayı düzenle',
       kaydet: _kaydet,
       alanlar: [
-        TextFormField(
-          controller: esas,
-          decoration: kutu('Esas no *', ipucu: 'Örn. 2026/123 E.'),
-          validator: zorunlu,
-        ),
-        Autocomplete<String>(
-          initialValue: TextEditingValue(text: mahkeme.text),
-          optionsBuilder: (v) => mahkemeler.where(
-            (m) => m.toLowerCase().contains(v.text.toLowerCase()),
-          ),
-          onSelected: (v) => mahkeme.text = v,
-          fieldViewBuilder: (c, ctrl, focus, submit) {
-            if (!_mahkemeBagli) {
-              _mahkemeBagli = true;
-              ctrl.addListener(() => mahkeme.text = ctrl.text);
-            }
-            return TextFormField(
-              controller: ctrl,
-              focusNode: focus,
-              decoration: kutu(
-                'Mahkeme *',
-                ipucu: 'Örn. İstanbul 5. Asliye Hukuk Mahkemesi',
-              ),
-              validator: zorunlu,
-            );
-          },
-        ),
         Row(
           children: [
             Expanded(
@@ -205,9 +184,55 @@ class _DosyaFormuState extends State<DosyaFormu> {
             ),
           ],
         ),
+        if (davasiz)
+          const Text(
+            'Danışmanlık, sözleşme hazırlama gibi işlerde esas no ve mahkeme '
+            'gerekmez; boş bırakabilirsiniz.',
+            style: TextStyle(color: Colors.black54),
+          ),
+        TextFormField(
+          controller: esas,
+          decoration: kutu(
+            davasiz ? 'Esas no (varsa)' : 'Esas no *',
+            ipucu: 'Örn. 2026/123 E.',
+          ),
+          validator: davasiz ? null : zorunlu,
+        ),
+        Autocomplete<String>(
+          initialValue: TextEditingValue(text: mahkeme.text),
+          optionsBuilder: (v) => mahkemeler.where(
+            (m) => m.toLowerCase().contains(v.text.toLowerCase()),
+          ),
+          onSelected: (v) => mahkeme.text = v,
+          fieldViewBuilder: (c, ctrl, focus, submit) {
+            if (!_mahkemeBagli) {
+              _mahkemeBagli = true;
+              ctrl.addListener(() => mahkeme.text = ctrl.text);
+            }
+            return TextFormField(
+              controller: ctrl,
+              focusNode: focus,
+              decoration: kutu(
+                davasiz ? 'Mahkeme / kurum (varsa)' : 'Mahkeme *',
+                ipucu: 'Örn. İstanbul 5. Asliye Hukuk Mahkemesi',
+              ),
+              validator: davasiz ? null : zorunlu,
+            );
+          },
+        ),
         TextFormField(
           controller: konu,
-          decoration: kutu('Dava konusu', ipucu: 'Örn. alacak, boşanma'),
+          decoration: davasiz
+              ? kutu('İşin konusu *', ipucu: 'Örn. kira sözleşmesi hazırlama')
+              : kutu('Dava konusu', ipucu: 'Örn. alacak, boşanma'),
+          validator: davasiz
+              ? (v) =>
+                    (v == null || v.trim().isEmpty) &&
+                        esas.text.trim().isEmpty &&
+                        mahkeme.text.trim().isEmpty
+                    ? 'İşin konusunu yazın'
+                    : null
+              : null,
         ),
         KisiSecici(
           etiket: 'Müvekkil(ler)',
@@ -383,10 +408,7 @@ class DosyaSecici extends StatelessWidget {
         for (final d in liste)
           DropdownMenuItem<String?>(
             value: d.id,
-            child: Text(
-              '${d.mahkeme} ${d.esasNo}',
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: Text(d.baslik, overflow: TextOverflow.ellipsis),
           ),
       ],
       onChanged: degisti,

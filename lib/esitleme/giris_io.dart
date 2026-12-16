@@ -81,17 +81,25 @@ class GoogleIzin {
       );
       c = a.authClient(scopes: kapsamlar);
     } else {
-      final ac = await clientViaUserConsent(
-        _masaustuIstemci,
-        kapsamlar,
-        (url) =>
-            launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-        customPostAuthPage:
-            '<html><head><meta charset="utf-8"><title>Avukat Ajanda</title></head>'
-            '<body style="font-family:sans-serif;text-align:center;padding-top:80px">'
-            '<h2>Google Drive bağlandı</h2><p>Bu pencereyi kapatıp Avukat Ajanda\'ya dönebilirsiniz.</p>'
-            '</body></html>',
-      );
+      // Google izin sayfasında hata çıkarsa (ör. 403 access_denied) tarayıcı
+      // uygulamaya geri dönmez; sonsuza dek beklememek için süre sınırı.
+      final ac =
+          await clientViaUserConsent(
+            _masaustuIstemci,
+            kapsamlar,
+            (url) =>
+                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+            customPostAuthPage:
+                '<html><head><meta charset="utf-8"><title>Avukat Ajanda</title></head>'
+                '<body style="font-family:sans-serif;text-align:center;padding-top:80px">'
+                '<h2>Google hesabı bağlandı</h2><p>Bu pencereyi kapatıp Avukat Ajanda\'ya dönebilirsiniz.</p>'
+                '</body></html>',
+          ).timeout(
+            const Duration(minutes: 4),
+            onTimeout: () => throw GoogleIzinHatasi(
+              'Google onayı tamamlanmadı (süre doldu).',
+            ),
+          );
       await p.setString(_kimlikAnahtari, jsonEncode(ac.credentials.toJson()));
       ac.credentialUpdates.listen(
         (y) => p.setString(_kimlikAnahtari, jsonEncode(y.toJson())),
@@ -122,4 +130,11 @@ class DriveGiris {
       GoogleIzin.drive.sessizIstemci();
   static Future<http.Client> girisYap() => GoogleIzin.drive.girisYap();
   static Future<void> cikisYap() => GoogleIzin.drive.cikisYap();
+}
+
+class GoogleIzinHatasi implements Exception {
+  final String mesaj;
+  GoogleIzinHatasi(this.mesaj);
+  @override
+  String toString() => mesaj;
 }

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../esitleme/giris.dart';
+import '../esitleme/google_hata.dart';
 import '../models.dart';
 import '../store.dart';
 import '../tercihler.dart';
@@ -75,7 +76,7 @@ class TebligatTakipci extends ChangeNotifier {
       Tercihler.ornek.epostaTakipAyarla = true;
       await kontrolEt();
     } catch (e) {
-      epostaHata = 'Gmail\'e bağlanılamadı: $e';
+      epostaHata = googleHataMetni('Gmail\'e', e);
       notifyListeners();
     }
   }

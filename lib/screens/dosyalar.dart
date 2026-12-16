@@ -213,7 +213,7 @@ class _Kart extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        d.esasNo,
+                        d.ustBaslik,
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -224,7 +224,7 @@ class _Kart extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(d.mahkeme),
+                Text(d.altBaslik),
                 const SizedBox(height: 4),
                 Text(
                   [
@@ -286,11 +286,11 @@ class _Tablo extends StatelessWidget {
                 cells: [
                   DataCell(
                     Text(
-                      d.esasNo,
+                      d.ustBaslik,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
-                  DataCell(_Hucre(d.mahkeme, 230)),
+                  DataCell(_Hucre(d.altBaslik, 230)),
                   DataCell(_Hucre(depo.muvekkilAdlari(d), 150)),
                   DataCell(_Hucre(d.konu, 120)),
                   DataCell(DurumEtiketi(d.durum)),

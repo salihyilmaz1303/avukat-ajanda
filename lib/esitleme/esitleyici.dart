@@ -12,6 +12,7 @@ import '../oto_yedek.dart';
 import '../store.dart';
 import 'birlestir.dart';
 import 'giris.dart';
+import 'google_hata.dart';
 
 const _veriAdi = 'avukat_ajanda_veri.json';
 const _belgeOnEki = 'belge_';
@@ -86,7 +87,7 @@ class Esitleyici extends ChangeNotifier {
       notifyListeners();
       await esitle();
     } catch (e) {
-      hata = 'Google hesabına bağlanılamadı: $e';
+      hata = googleHataMetni('Google hesabına', e);
       notifyListeners();
     }
   }

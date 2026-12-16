@@ -5,6 +5,7 @@ import '../kilit.dart';
 import '../tebligat/takipci.dart';
 import '../tercihler.dart';
 import 'formlar.dart';
+import 'tebligatlarim.dart';
 import 'uets_ekrani.dart';
 import 'uyap_ekrani.dart';
 import 'yardim.dart';
@@ -56,9 +57,19 @@ class UetsAyarlari extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.cloud_download_outlined),
             title: const Text('UETS\'den tebligat al'),
-            subtitle: const Text('Giriş yapıp listeyi tek tıkla okuyun'),
+            subtitle: const Text(
+              'Uygulama içinde giriş yapın, tebligatları ve üst yazılarını '
+              'tek tıkla çekin',
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _git(context, const UetsEkrani()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.folder_special_outlined),
+            title: const Text('Tebligatlarım'),
+            subtitle: const Text('Çekilen tebligatlar, belgeleri ve süreleri'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _git(context, const TebligatlarimEkrani()),
           ),
           if (tk.epostaDestekli)
             SwitchListTile(

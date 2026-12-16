@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../tercihler.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import '../tema.dart';
+import '../tercihler.dart';
 import 'formlar.dart';
+import 'gorusmeler.dart';
 import 'uets_ekrani.dart';
 import 'uyap_ekrani.dart';
 
@@ -179,9 +180,10 @@ class AnaSayfa extends StatelessWidget {
   void _hizliEkle(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             ListTile(
               leading: const Icon(Icons.event),
@@ -242,6 +244,28 @@ class AnaSayfa extends StatelessWidget {
                 Navigator.of(
                   context,
                 ).push(MaterialPageRoute(builder: (_) => const DosyaFormu()));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.handshake_outlined),
+              title: const Text('Danışmanlık / sözleşme işi'),
+              subtitle: const Text('Esas no ve mahkeme gerekmez'),
+              onTap: () {
+                Navigator.pop(c);
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const DosyaFormu(tur: 'Danışmanlık'),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.record_voice_over_outlined),
+              title: const Text('Müvekkil görüşmesi'),
+              subtitle: const Text('Hazır sorulara cevapları yazın'),
+              onTap: () {
+                Navigator.pop(c);
+                yeniGorusme(context);
               },
             ),
           ],

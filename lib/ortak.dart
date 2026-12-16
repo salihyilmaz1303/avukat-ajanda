@@ -347,12 +347,18 @@ class SecimAlani extends StatelessWidget {
         : [deger, ...secenekler];
     return DropdownButtonFormField<String>(
       initialValue: deger,
+      isExpanded: true,
       decoration: InputDecoration(
         labelText: etiket,
         border: const OutlineInputBorder(),
       ),
       items: liste
-          .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+          .map(
+            (s) => DropdownMenuItem(
+              value: s,
+              child: Text(s, overflow: TextOverflow.ellipsis),
+            ),
+          )
           .toList(),
       onChanged: (v) {
         if (v != null) degisti(v);

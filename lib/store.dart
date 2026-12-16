@@ -22,6 +22,8 @@ class Depo extends ChangeNotifier {
   final List<Belge> belgeler = [];
   final List<Masraf> masraflar = [];
   final List<Tahsilat> tahsilatlar = [];
+  final List<Gorusme> gorusmeler = [];
+  final List<GorusmeSablonu> gorusmeSablonlari = [];
   DateTime? sonKayit;
 
   SharedPreferences? _prefs;
@@ -51,6 +53,8 @@ class Depo extends ChangeNotifier {
     'belgeler': belgeler.map((e) => e.toJson()).toList(),
     'masraflar': masraflar.map((e) => e.toJson()).toList(),
     'tahsilatlar': tahsilatlar.map((e) => e.toJson()).toList(),
+    'gorusmeler': gorusmeler.map((e) => e.toJson()).toList(),
+    'gorusmeSablonlari': gorusmeSablonlari.map((e) => e.toJson()).toList(),
   };
 
   String jsonMetni() => const JsonEncoder.withIndent('  ').convert(toJson());
@@ -70,6 +74,14 @@ class Depo extends ChangeNotifier {
     final b = oku('belgeler', Belge.fromJson);
     final m = oku('masraflar', Masraf.fromJson);
     final t = oku('tahsilatlar', Tahsilat.fromJson);
+    final g = oku('gorusmeler', Gorusme.fromJson);
+    final gs = oku('gorusmeSablonlari', GorusmeSablonu.fromJson);
+    gorusmeler
+      ..clear()
+      ..addAll(g);
+    gorusmeSablonlari
+      ..clear()
+      ..addAll(gs);
     dosyalar
       ..clear()
       ..addAll(d);
@@ -118,7 +130,7 @@ class Depo extends ChangeNotifier {
   String dosyaBasligi(String? id) {
     final d = dosya(id);
     if (d == null) return 'Dosyasız';
-    return '${d.mahkeme} ${d.esasNo}';
+    return d.baslik;
   }
 
   String muvekkilAdlari(Dosya d) =>
@@ -232,6 +244,54 @@ class Depo extends ChangeNotifier {
     _kaydet();
   }
 
+  // ---- Müvekkil görüşmeleri ----
+  void gorusmeKaydet(Gorusme g) {
+    if (!gorusmeler.any((x) => x.id == g.id)) gorusmeler.add(g);
+    _kaydet();
+  }
+
+  void gorusmeSil(String id) {
+    gorusmeler.removeWhere((g) => g.id == id);
+    _kaydet();
+  }
+
+  List<Gorusme> kisiGorusmeleri(String kisiId) =>
+      gorusmeler.where((g) => g.kisiId == kisiId).toList()
+        ..sort((a, b) => b.tarih.compareTo(a.tarih));
+
+  List<Gorusme> dosyaGorusmeleri(String dosyaId) =>
+      gorusmeler.where((g) => g.dosyaId == dosyaId).toList()
+        ..sort((a, b) => b.tarih.compareTo(a.tarih));
+
+  /// Şablon yoksa varsayılan soru şablonunu oluşturur.
+  List<GorusmeSablonu> get sablonlar {
+    if (gorusmeSablonlari.isEmpty) {
+      gorusmeSablonlari.add(
+        GorusmeSablonu(
+          id: 'varsayilan',
+          ad: 'İlk görüşme',
+          sorular: List.of(varsayilanGorusmeSorulari),
+        ),
+      );
+    }
+    return gorusmeSablonlari;
+  }
+
+  void sablonKaydet(GorusmeSablonu s) {
+    if (!gorusmeSablonlari.any((x) => x.id == s.id)) gorusmeSablonlari.add(s);
+    _kaydet();
+  }
+
+  void sablonSil(String id) {
+    gorusmeSablonlari.removeWhere((s) => s.id == id);
+    _kaydet();
+  }
+
+  /// UETS'den gelen tebligat belgeleri (yeniden eskiye).
+  List<Belge> get tebligatBelgeleri =>
+      belgeler.where((b) => b.tebligatGrubu != null).toList()
+        ..sort((a, b) => b.tarih.compareTo(a.tarih));
+
   void masrafKaydet(Masraf m) {
     if (!masraflar.any((x) => x.id == m.id)) masraflar.add(m);
     _kaydet();
@@ -268,6 +328,9 @@ class Depo extends ChangeNotifier {
     belgeler.removeWhere((b) => b.dosyaId == id);
     masraflar.removeWhere((m) => m.dosyaId == id);
     tahsilatlar.removeWhere((t) => t.dosyaId == id);
+    for (final g in gorusmeler.where((g) => g.dosyaId == id)) {
+      g.dosyaId = null; // görüşme kaydı müvekkilde kalır
+    }
     _kaydet();
   }
 
@@ -302,6 +365,9 @@ class Depo extends ChangeNotifier {
       d.muvekkilIds.remove(id);
       d.karsiTarafIds.remove(id);
       if (d.karsiVekilId == id) d.karsiVekilId = null;
+    }
+    for (final g in gorusmeler.where((g) => g.kisiId == id)) {
+      g.kisiId = null;
     }
     _kaydet();
   }

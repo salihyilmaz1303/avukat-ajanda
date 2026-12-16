@@ -40,7 +40,7 @@ class Tercihler extends ChangeNotifier {
   String uyapAdresi = varsayilanUyap;
 
   // UETS
-  static const varsayilanUets = 'https://www.etebligat.gov.tr';
+  static const varsayilanUets = 'https://ptt.etebligat.gov.tr/login';
   String uetsAdresi = varsayilanUets;
 
   Future<void> yukle() async {
@@ -58,8 +58,11 @@ class Tercihler extends ChangeNotifier {
     acilisSekmesi = (p.getInt('t_acilisSekmesi') ?? acilisSekmesi).clamp(0, 3);
     yaklasanGun = p.getInt('t_yaklasanGun') ?? yaklasanGun;
     uetsAdresi = p.getString('t_uetsAdresi') ?? uetsAdresi;
-    if (uetsAdresi.contains('etebligat.ptt.gov.tr')) {
-      uetsAdresi = varsayilanUets; // 0.3.11'deki hatalı adres
+    // 0.3.11 ve 0.3.13'teki eski adresler: kullanıcının verdiği giriş sayfası
+    if (uetsAdresi.contains('etebligat.ptt.gov.tr') ||
+        RegExp(r'^https?://(www\.)?etebligat\.gov\.tr/?$')
+            .hasMatch(uetsAdresi)) {
+      uetsAdresi = varsayilanUets;
     }
     uyapAdresi = p.getString('t_uyapAdresi') ?? uyapAdresi;
     kilit = p.getBool('t_kilit') ?? kilit;

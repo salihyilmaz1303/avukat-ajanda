@@ -10,6 +10,8 @@ const kayitListeleri = [
   'belgeler',
   'masraflar',
   'tahsilatlar',
+  'gorusmeler',
+  'gorusmeSablonlari',
 ];
 
 /// Üç yollu birleştirme.

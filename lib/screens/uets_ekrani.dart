@@ -1,51 +1,180 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_all/webview_all.dart';
 
 import '../animasyon.dart';
 import '../ortak.dart';
 import '../tarih.dart';
+import '../tebligat/uets_belge.dart';
 import '../tercihler.dart';
 import '../uets.dart';
 import 'formlar.dart';
+import 'tebligatlarim.dart';
 
-bool get _gomuluTarayici =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+/// Uygulama içi tarayıcı Android'de ve Windows'ta (WebView2) çalışır.
+bool get gomuluTarayiciVar =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.windows);
 
 /// Giriş gerektiren devlet portalı (UETS, UYAP) tanımı.
 class Portal {
   final String ad;
   final String Function() adres;
+  final void Function(String) adresKaydet;
   final String okuEtiketi;
   final String masaustuAciklama;
   final Future<void> Function(BuildContext, String) isle;
+
+  /// İndirilen/görüntülenen PDF'leri yakalayıp "Tebligatlarım"a kaydet.
+  final bool belgeYakala;
+
+  /// Liste sayfası açık değilse tıklanacak menü yazıları (küçük harf).
+  final List<String> listeMenusu;
   const Portal({
     required this.ad,
     required this.adres,
+    required this.adresKaydet,
     required this.okuEtiketi,
     required this.masaustuAciklama,
     required this.isle,
+    this.belgeYakala = false,
+    this.listeMenusu = const [],
   });
 }
 
-String _uetsAdres() => Tercihler.ornek.uetsAdresi;
-
 final uetsPortal = Portal(
   ad: 'UETS',
-  adres: _uetsAdres,
-  okuEtiketi: 'Tebligatları oku',
+  adres: () => Tercihler.ornek.uetsAdresi,
+  adresKaydet: (v) => Tercihler.ornek.uetsAdresiAyarla = v,
+  okuEtiketi: 'Tebligatları çek',
   masaustuAciklama:
-      'Bilgisayarda UETS tarayıcınızda açılır. Giriş yapıp tebligat '
-      'listesini açın, sayfada Ctrl+A ve Ctrl+C ile her şeyi kopyalayın, '
-      'sonra buraya dönüp "Sayfa metnini yapıştır"a basın.',
+      'Bu bilgisayarda uygulama içi tarayıcı açılamadı (Microsoft Edge '
+      'WebView2 bileşeni eksik olabilir). UETS\'yi tarayıcınızda açıp '
+      'tebligat listesinde Ctrl+A ve Ctrl+C ile her şeyi kopyalayın, sonra '
+      'buraya dönüp "Sayfa metnini yapıştır"a basın.',
   isle: uetsMetniniIsle,
+  belgeYakala: true,
+  listeMenusu: const [
+    'gelen tebligatlar',
+    'tebligatlarım',
+    'tebligatlar',
+    'okunmamış',
+    'gelen kutusu',
+  ],
 );
 
-/// Portala giriş ve sayfadaki bilgileri okuma ekranı.
-/// Android'de uygulama içinde açılır; bilgisayarda tarayıcıda açılıp
-/// sayfanın metni yapıştırılır.
+/// Sayfadaki PDF'leri yakalayan betik: fetch/XHR ile gelen ya da blob
+/// olarak açılan PDF'ler "AjandaBelge" kanalına gönderilir.
+const _yakalamaBetigi = r'''
+(function () {
+  if (window.__ajandaKanca) return;
+  window.__ajandaKanca = true;
+  function gonder(blob, ad) {
+    try {
+      if (!blob || blob.size < 200 || blob.size > 25000000) return;
+      var t = (blob.type || '').toLowerCase();
+      if (t && t.indexOf('pdf') < 0 && t.indexOf('octet') < 0 && t.indexOf('zip') < 0) return;
+      var r = new FileReader();
+      r.onload = function () {
+        var s = String(r.result || '');
+        var i = s.indexOf(',');
+        if (window.AjandaBelge) AjandaBelge.postMessage(JSON.stringify({ad: ad || '', b64: s.substring(i + 1)}));
+      };
+      r.readAsDataURL(blob);
+    } catch (e) {}
+  }
+  window.__ajandaGonder = gonder;
+  var eskiURL = URL.createObjectURL;
+  URL.createObjectURL = function (o) {
+    try { if (o instanceof Blob) gonder(o, ''); } catch (e) {}
+    return eskiURL.apply(this, arguments);
+  };
+  var eskiFetch = window.fetch;
+  if (eskiFetch) {
+    window.fetch = function () {
+      return eskiFetch.apply(this, arguments).then(function (yanit) {
+        try {
+          var t = (yanit.headers.get('content-type') || '').toLowerCase();
+          if (t.indexOf('pdf') >= 0) {
+            var cd = yanit.headers.get('content-disposition') || '';
+            yanit.clone().blob().then(function (b) { gonder(b, cd); });
+          }
+        } catch (e) {}
+        return yanit;
+      });
+    };
+  }
+  var eskiAc = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function () {
+    this.addEventListener('load', function () {
+      try {
+        var t = (this.getResponseHeader('content-type') || '').toLowerCase();
+        if (t.indexOf('pdf') < 0) return;
+        var cd = this.getResponseHeader('content-disposition') || '';
+        if (this.response instanceof Blob) gonder(this.response, cd);
+        else if (this.response instanceof ArrayBuffer) gonder(new Blob([this.response], {type: 'application/pdf'}), cd);
+      } catch (e) {}
+    });
+    return eskiAc.apply(this, arguments);
+  };
+})();
+''';
+
+/// Sayfa metni ve belge bağlantıları.
+const _okumaBetigi = r'''
+var bag = [];
+var goruldu = {};
+document.querySelectorAll('a[href], iframe[src], embed[src], object[data]').forEach(function (a) {
+  var h = a.href || a.src || a.data || '';
+  if (!h || h.indexOf('javascript:') === 0 || goruldu[h]) return;
+  var y = ((a.innerText || a.title || '') + ' ' + h).toLowerCase();
+  if (/\.pdf|\.udf|indir|download|pdf|goruntule|görüntüle|belge|dokuman|doküman|evrak|ek\b/.test(y)) {
+    goruldu[h] = 1;
+    bag.push({h: h, t: (a.innerText || a.title || '').trim().substring(0, 80)});
+  }
+});
+return JSON.stringify({metin: document.body ? document.body.innerText : '', baglantilar: bag.slice(0, 40)});
+''';
+
+/// Bağlantıdaki dosyayı oturum çerezleriyle indirip base64 döndürür.
+const _indirmeBetigi = r'''
+var y = await fetch(adres, {credentials: 'include'});
+if (!y.ok) return '';
+var t = (y.headers.get('content-type') || '').toLowerCase();
+if (t.indexOf('html') >= 0) return '';
+var b = await y.blob();
+if (b.size < 200 || b.size > 25000000) return '';
+return await new Promise(function (ok) {
+  var r = new FileReader();
+  r.onload = function () { var s = String(r.result || ''); ok(s.substring(s.indexOf(',') + 1)); };
+  r.onerror = function () { ok(''); };
+  r.readAsDataURL(b);
+});
+''';
+
+/// Liste menüsüne tıklar (bulursa true).
+const _menuBetigi = r'''
+var adaylar = document.querySelectorAll('a, button, [role=menuitem], [role=tab], li, span');
+for (var i = 0; i < adaylar.length; i++) {
+  var e = adaylar[i];
+  var y = (e.innerText || '').trim().toLowerCase();
+  if (!y || y.length > 40) continue;
+  for (var j = 0; j < kelimeler.length; j++) {
+    if (y === kelimeler[j] || y.indexOf(kelimeler[j]) === 0) { e.click(); return true; }
+  }
+}
+return false;
+''';
+
+/// Portala giriş ve bilgileri çekme ekranı (uygulama içi tarayıcı).
 class UetsEkrani extends StatefulWidget {
   final Portal? portal;
   const UetsEkrani({super.key, this.portal});
@@ -57,66 +186,270 @@ class UetsEkrani extends StatefulWidget {
 class _UetsEkraniState extends State<UetsEkrani> {
   WebViewController? _w;
   bool _yukleniyor = true;
+  bool _calisiyor = false;
   String? _hata;
+  String? _kurulumHatasi;
+  TebligatToplayici? _toplayici;
+  int _yakalanan = 0;
 
   @override
   void initState() {
     super.initState();
-    if (_gomuluTarayici) {
-      _w = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setNavigationDelegate(
-          NavigationDelegate(
-            onPageStarted: (_) => setState(() {
-              _yukleniyor = true;
-              _hata = null;
-            }),
-            onPageFinished: (_) => setState(() => _yukleniyor = false),
-            onWebResourceError: (e) {
-              if (e.isForMainFrame ?? true) {
-                setState(() {
-                  _yukleniyor = false;
-                  _hata = e.description;
-                });
-              }
-            },
-          ),
-        )
-        ..loadRequest(Uri.parse(widget.p.adres()));
+    if (gomuluTarayiciVar) {
+      try {
+        _kur();
+      } catch (e) {
+        _w = null;
+        _kurulumHatasi = '$e';
+      }
     }
   }
 
-  Future<void> _sayfayiOku() async {
-    final w = _w;
-    if (w == null) return;
-    String metin;
-    try {
-      final r = await w.runJavaScriptReturningResult(
-        'document.body ? document.body.innerText : ""',
+  void _kur() {
+    final w = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageStarted: (_) {
+            if (mounted) {
+              setState(() {
+                _yukleniyor = true;
+                _hata = null;
+              });
+            }
+          },
+          onPageFinished: (_) {
+            if (mounted) setState(() => _yukleniyor = false);
+            _kancaTak();
+          },
+          onWebResourceError: (e) {
+            if ((e.isForMainFrame ?? true) && mounted) {
+              setState(() {
+                _yukleniyor = false;
+                _hata = e.description;
+              });
+            }
+          },
+        ),
       );
-      metin = r is String ? r : r.toString();
-      // Android sonucu JSON dizesi olarak döndürebilir
-      if (metin.startsWith('"') && metin.endsWith('"')) {
-        metin = metin
-            .substring(1, metin.length - 1)
-            .replaceAll(r'\n', '\n')
-            .replaceAll(r'\t', '\t')
-            .replaceAll(r'\"', '"');
+    _w = w;
+    if (widget.p.belgeYakala) {
+      _toplayici = TebligatToplayici(context.depo);
+      unawaited(_belgeYakalamayiKur(w));
+    }
+    unawaited(
+      w.loadRequest(Uri.parse(widget.p.adres())).catchError((Object e) {
+        if (mounted) {
+          setState(() {
+            _yukleniyor = false;
+            _hata = '$e';
+          });
+        }
+      }),
+    );
+  }
+
+  Future<void> _belgeYakalamayiKur(WebViewController w) async {
+    try {
+      await w.addJavaScriptChannel(
+        'AjandaBelge',
+        onMessageReceived: (m) {
+          try {
+            final j = jsonDecode(m.message) as Map<String, dynamic>;
+            _belge(base64Decode(j['b64'] as String), _adAyikla(j['ad'] ?? ''));
+          } catch (_) {}
+        },
+      );
+    } catch (_) {}
+    try {
+      await w.addUserScript(const WebViewUserScript(source: _yakalamaBetigi));
+    } catch (_) {}
+    try {
+      await w.setDownloadDelegate(
+        WebViewDownloadDelegate(
+          onDownloadRequest: _indirmeIstegi,
+          onDownloadResult: (r) async {
+            final yol = r.path;
+            if (r.status == WebViewDownloadStatus.completed && yol != null) {
+              try {
+                final f = File(yol);
+                await _belge(await f.readAsBytes(), f.uri.pathSegments.last);
+              } catch (_) {}
+            }
+          },
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<WebViewDownloadDecision> _indirmeIstegi(
+    WebViewDownloadRequest r,
+  ) async {
+    final ad =
+        r.suggestedFilename ??
+        _adAyikla(r.contentDisposition ?? '', adres: r.url);
+    if (r.supportedActions.contains(WebViewDownloadAction.saveToFile)) {
+      final k = await getTemporaryDirectory();
+      final d = Directory('${k.path}${Platform.pathSeparator}uets_indirilen');
+      if (!await d.exists()) await d.create(recursive: true);
+      final guvenli = ad.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      return WebViewDownloadDecision.saveToFile(
+        '${d.path}${Platform.pathSeparator}'
+        '${DateTime.now().millisecondsSinceEpoch}_$guvenli',
+      );
+    }
+    // Android: dosyayı sayfanın oturumuyla kendimiz indiririz
+    unawaited(_bagIndir(r.url, ad));
+    return const WebViewDownloadDecision.handledExternally();
+  }
+
+  /// Content-Disposition başlığından ya da adresten dosya adı.
+  String _adAyikla(String s, {String adres = ''}) {
+    final m = RegExp(
+      r'''filename\*?\s*=\s*(?:UTF-8'')?"?([^";]+)"?''',
+      caseSensitive: false,
+    ).firstMatch(s);
+    var ad = m == null ? (s.contains('=') ? '' : s) : m.group(1)!;
+    try {
+      ad = Uri.decodeComponent(ad);
+    } catch (_) {}
+    if (ad.trim().isEmpty && adres.isNotEmpty) {
+      ad = Uri.tryParse(adres)?.pathSegments.lastOrNull ?? '';
+    }
+    return ad.split(RegExp(r'[\\/]')).last.trim();
+  }
+
+  Future<void> _kancaTak() async {
+    final w = _w;
+    if (w == null || !widget.p.belgeYakala) return;
+    try {
+      await w.runJavaScript(_yakalamaBetigi);
+    } catch (_) {}
+  }
+
+  Future<bool> _bagIndir(String adres, String ad) async {
+    final w = _w;
+    if (w == null) return false;
+    try {
+      final r = await w.callAsyncJavaScript(
+        _indirmeBetigi,
+        arguments: {'adres': adres},
+        timeout: const Duration(seconds: 45),
+      );
+      if (r is String && r.isNotEmpty) {
+        return await _belge(base64Decode(r), ad);
       }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<bool> _belge(Uint8List veri, String ad) async {
+    final t = _toplayici;
+    if (t == null) return false;
+    final b = await t.belgeGeldi(veri, ad);
+    if (b == null || !mounted) return false;
+    setState(() => _yakalanan++);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${b.tur} kaydedildi'
+          '${b.dosyaId.isEmpty ? '' : ' (${context.depo.dosyaBasligi(b.dosyaId)})'}.',
+        ),
+        action: SnackBarAction(
+          label: 'Tebligatlarım',
+          onPressed: _tebligatlarim,
+        ),
+      ),
+    );
+    return true;
+  }
+
+  void _tebligatlarim() =>
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const TebligatlarimEkrani()));
+
+  Future<Map<String, dynamic>> _oku() async {
+    final w = _w!;
+    try {
+      final r = await w.callAsyncJavaScript(_okumaBetigi);
+      if (r is String) return jsonDecode(r) as Map<String, dynamic>;
+      if (r is Map) return Map<String, dynamic>.from(r);
+    } catch (_) {}
+    // Eski yol: yalnız metin
+    final r = await w.runJavaScriptReturningResult(
+      'document.body ? document.body.innerText : ""',
+    );
+    var metin = r is String ? r : r.toString();
+    if (metin.startsWith('"') && metin.endsWith('"')) {
+      try {
+        metin = jsonDecode(metin) as String;
+      } catch (_) {}
+    }
+    return {'metin': metin, 'baglantilar': const []};
+  }
+
+  Future<void> _cek() async {
+    final w = _w;
+    if (w == null || _calisiyor) return;
+    setState(() => _calisiyor = true);
+    try {
+      var veri = await _oku();
+      var metin = (veri['metin'] ?? '') as String;
+      if (!mounted) return;
+      if (widget.p.belgeYakala) {
+        var liste = uetsCozumle(metin, context.depo.dosyalar);
+        // Liste açık değilse "Gelen tebligatlar" menüsünü bulup aç
+        if (liste.isEmpty && widget.p.listeMenusu.isNotEmpty) {
+          Object? tiklandi;
+          try {
+            tiklandi = await w.callAsyncJavaScript(
+              _menuBetigi,
+              arguments: {'kelimeler': widget.p.listeMenusu},
+            );
+          } catch (_) {}
+          if (tiklandi == true) {
+            await Future<void>.delayed(const Duration(seconds: 4));
+            veri = await _oku();
+            metin = (veri['metin'] ?? '') as String;
+            if (!mounted) return;
+            liste = uetsCozumle(metin, context.depo.dosyalar);
+          }
+        }
+        _toplayici?.liste = liste;
+        // Sayfadaki belge bağlantılarını indir
+        final baglar = (veri['baglantilar'] as List?) ?? const [];
+        for (final b in baglar) {
+          if (b is! Map) continue;
+          final h = '${b['h']}';
+          await _bagIndir(h, '${b['t'] ?? ''}');
+        }
+      }
+      if (mounted) await widget.p.isle(context, metin);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Sayfa okunamadı: $e')));
       }
-      return;
+    } finally {
+      if (mounted) setState(() => _calisiyor = false);
     }
-    if (mounted) await widget.p.isle(context, metin);
+  }
+
+  Future<void> _adresiKaydet() async {
+    final u = await _w?.currentUrl();
+    if (u == null || !mounted) return;
+    widget.p.adresKaydet(u);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${widget.p.ad} artık bu adresten açılacak: $u')),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final w = _w;
-    if (w == null) return _UetsMasaustu(widget.p);
+    if (w == null) {
+      return _UetsMasaustu(widget.p, hata: _kurulumHatasi);
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.p.ad),
@@ -133,32 +466,77 @@ class _UetsEkraniState extends State<UetsEkrani> {
             icon: const Icon(Icons.refresh),
             onPressed: w.reload,
           ),
-          IconButton(
-            tooltip: 'Tarayıcıda aç',
-            icon: const Icon(Icons.open_in_browser),
-            onPressed: () => launchUrl(
-              Uri.parse(widget.p.adres()),
-              mode: LaunchMode.externalApplication,
+          if (widget.p.belgeYakala)
+            IconButton(
+              tooltip: 'Tebligatlarım',
+              icon: Badge(
+                isLabelVisible: _yakalanan > 0,
+                label: Text('$_yakalanan'),
+                child: const Icon(Icons.folder_special_outlined),
+              ),
+              onPressed: _tebligatlarim,
             ),
-          ),
-          IconButton(
-            tooltip: 'Metin yapıştır',
-            icon: const Icon(Icons.content_paste),
-            onPressed: () => portalYapistir(context, widget.p),
+          PopupMenuButton<String>(
+            onSelected: (v) {
+              switch (v) {
+                case 'giris':
+                  w.loadRequest(Uri.parse(widget.p.adres()));
+                case 'kaydet':
+                  _adresiKaydet();
+                case 'tarayici':
+                  launchUrl(
+                    Uri.parse(widget.p.adres()),
+                    mode: LaunchMode.externalApplication,
+                  );
+                case 'yapistir':
+                  portalYapistir(context, widget.p);
+              }
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'giris',
+                child: Text('Giriş sayfasına dön'),
+              ),
+              const PopupMenuItem(
+                value: 'kaydet',
+                child: Text('Bu sayfayı açılış adresi yap'),
+              ),
+              const PopupMenuItem(
+                value: 'tarayici',
+                child: Text('Tarayıcıda aç'),
+              ),
+              const PopupMenuItem(
+                value: 'yapistir',
+                child: Text('Sayfa metni yapıştır'),
+              ),
+            ],
           ),
         ],
       ),
       body: Stack(
         children: [
           WebViewWidget(controller: w),
-          if (_yukleniyor)
-            Center(child: TeraziBekleme('${widget.p.ad} açılıyor…')),
+          if (_yukleniyor && !_calisiyor)
+            IgnorePointer(
+              child: Center(child: TeraziBekleme('${widget.p.ad} açılıyor…')),
+            ),
+          if (_calisiyor)
+            ColoredBox(
+              color: Colors.black26,
+              child: Center(
+                child: TeraziBekleme(
+                  widget.p.belgeYakala
+                      ? 'Tebligatlar ve belgeler çekiliyor…'
+                      : 'Dosyalar okunuyor…',
+                ),
+              ),
+            ),
           if (_hata != null)
             _HataKutusu(_hata!, adres: widget.p.adres(), yenile: w.reload),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _sayfayiOku,
+        onPressed: _calisiyor ? null : _cek,
         icon: const Icon(Icons.download_done),
         label: Text(widget.p.okuEtiketi),
       ),
@@ -168,7 +546,8 @@ class _UetsEkraniState extends State<UetsEkrani> {
 
 class _UetsMasaustu extends StatelessWidget {
   final Portal p;
-  const _UetsMasaustu(this.p);
+  final String? hata;
+  const _UetsMasaustu(this.p, {this.hata});
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -177,6 +556,13 @@ class _UetsMasaustu extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Text(p.masaustuAciklama, style: const TextStyle(height: 1.4)),
+          if (hata != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Ayrıntı: $hata',
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+          ],
           bosluk,
           Wrap(
             spacing: 8,

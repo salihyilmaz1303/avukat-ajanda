@@ -8,17 +8,17 @@ import '../tercihler.dart';
 import '../uyap.dart';
 import 'uets_ekrani.dart';
 
-String _uyapAdres() => Tercihler.ornek.uyapAdresi;
-
 final uyapPortal = Portal(
   ad: 'UYAP',
-  adres: _uyapAdres,
-  okuEtiketi: 'Dosyaları oku',
+  adres: () => Tercihler.ornek.uyapAdresi,
+  adresKaydet: (v) => Tercihler.ornek.uyapAdresiAyarla = v,
+  okuEtiketi: 'Dosyaları çek',
   masaustuAciklama:
-      'Bilgisayarda UYAP Avukat Portalı tarayıcınızda açılır. e-İmza veya '
-      'mobil imza ile giriş yapın; "Dosya Sorgulama" ya da "Duruşma '
-      'Sorgulama" listesini açın, Ctrl+A ve Ctrl+C ile kopyalayıp buraya '
-      'dönün ve "Sayfa metnini yapıştır"a basın.',
+      'Bu bilgisayarda uygulama içi tarayıcı açılamadı (Microsoft Edge '
+      'WebView2 bileşeni eksik olabilir). UYAP Avukat Portalı\'nı '
+      'tarayıcınızda açıp "Dosya Sorgulama" ya da "Duruşma Sorgulama" '
+      'listesinde Ctrl+A ve Ctrl+C ile kopyalayın, buraya dönüp "Sayfa '
+      'metnini yapıştır"a basın.',
   isle: uyapMetniniIsle,
 );
 

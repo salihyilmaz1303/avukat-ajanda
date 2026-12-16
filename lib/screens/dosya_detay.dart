@@ -5,6 +5,7 @@ import '../models.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import 'formlar.dart';
+import 'gorusmeler.dart';
 import 'kisiler.dart';
 import 'para.dart';
 import 'zabit_sonuc.dart';
@@ -34,9 +35,9 @@ class DosyaDetay extends StatelessWidget {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(d.esasNo),
+              Text(d.ustBaslik),
               Text(
-                d.mahkeme,
+                d.altBaslik,
                 style: Theme.of(context).textTheme.bodySmall,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -197,7 +198,7 @@ class _Genel extends StatelessWidget {
         _Satir('Esas no', d.esasNo),
         _Satir('Mahkeme', d.mahkeme),
         _Satir('Dosya türü', d.tur),
-        _Satir('Dava konusu', d.konu),
+        _Satir(d.davasiz ? 'İşin konusu' : 'Dava konusu', d.konu),
         _Satir('Müvekkil', depo.muvekkilAdlari(d)),
         _Satir('Müvekkil sıfatı', d.muvekkilSifati),
         _Satir(
@@ -214,6 +215,24 @@ class _Genel extends StatelessWidget {
           d.davaDegeri == null ? '' : '${para.format(d.davaDegeri)} TL',
         ),
         _Satir('İç dosya no', d.icNo),
+        const SizedBox(height: 8),
+        Text(
+          'Müvekkil görüşmeleri (${depo.dosyaGorusmeleri(d.id).length})',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        for (final g in depo.dosyaGorusmeleri(d.id)) GorusmeSatiri(g),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => yeniGorusme(
+              context,
+              dosyaId: d.id,
+              kisiId: d.muvekkilIds.firstOrNull,
+            ),
+            icon: const Icon(Icons.add),
+            label: const Text('Görüşme kaydı ekle'),
+          ),
+        ),
       ],
     );
   }

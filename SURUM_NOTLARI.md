@@ -1,8 +1,8 @@
-- Android ana ekran widget'ı: ana ekranda boş yere uzun basın → Widget'lar → Avukat Ajanda. Önümüzdeki 7 günün duruşmaları ve yaklaşan süreler; dokununca uygulama açılır
-- UETS tebligatlarını otomatik yakalama: Ayarlar → UETS'den Gmail'i bağlayın ve/veya SMS takibini açın (Android). UETS bildirimi geldiğinde "UETS tebligatı geldi" kaydı açılır, tebliğ tarihi (ulaşma + 5 gün) hesaplanır ve bildirim gelir. Aynı tebligat e-posta ve SMS ile gelirse tek kayıt olur; hatalı kayıtlar "Otomatik yakalanan tebligatlar"dan silinir
-- UETS giriş adresi düzeltildi (www.etebligat.gov.tr); sayfa açılmazsa "Tekrar dene" / "Tarayıcıda aç"
-- UYAP'tan dosya ve duruşma çekme (ilk deneme): Dosyalar ekranındaki banka simgesi
-- Parmak izi / Windows Hello ile isteğe bağlı kilit: Ayarlar → Güvenlik
-- Otomatik yedek: her gün ve her güncellemeden önce; Ayarlar → Yedek → Otomatik yedekler
-- Kullanım kılavuzu ve köşedeki minik Adalet Terazisi: uygulamayla ilgili sorularınızı yanıtlar
-- Yapay zekâ asistanı bölümü (henüz kullanıma kapalı)
+- UETS artık bilgisayarda da uygulamanın içinde açılıyor (telefondaki gibi). Giriş yaptıktan sonra "Tebligatları çek"e basın: tebligat listesi okunur, açtığınız/indirdiğiniz tebligat ve üst yazı PDF'leri kendiliğinden "Tebligatlarım"a ve ilgili dosyanın Belgeler sekmesine kaydedilir
+- Tebligattaki süre (ör. "tebliğinden itibaren 2 hafta içinde") okunur, son gün tebliğ tarihinden (UETS'ye ulaşma + 5 gün) hesaplanır; isterseniz "Süreyi düzenle" ile değiştirirsiniz
+- Yeni "Tebligatlarım" ekranı: Yapılacaklar ekranının üstündeki klasör simgesi
+- UETS adresi https://ptt.etebligat.gov.tr/login olarak düzeltildi; açık sayfayı menüden "açılış adresi" yapabilirsiniz
+- UYAP da bilgisayarda uygulama içinde açılır; "Dosyaları çek" ile dosya ve duruşmaları ekleyin
+- Esas no ve mahkemesi olmayan işler: danışmanlık, sözleşme hazırlama (+ → "Danışmanlık / sözleşme işi")
+- Müvekkil görüşme kaydı: hazır sorulara cevapları yazın, sonra soru-cevap olarak okuyun; soruları "Soru şablonları"ndan değiştirin
+- Google bağlantısında "403 access_denied" hatası için ne yapılacağı artık uygulamada yazıyor

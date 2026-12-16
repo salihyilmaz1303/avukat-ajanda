@@ -8,8 +8,8 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'models.dart';
 import 'store.dart';
-import 'tercihler.dart';
 import 'tarih.dart';
+import 'tercihler.dart';
 
 /// Hatırlatmalar (gün ve saatler Ayarlar'dan değiştirilebilir):
 /// - Android: süre son gününe N gün kala her sabah, duruşmadan önceki akşam
