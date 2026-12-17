@@ -18,6 +18,45 @@ class KilavuzMaddesi {
 
 const kilavuz = <KilavuzMaddesi>[
   KilavuzMaddesi(
+    'Emsal karar arama',
+    'Ana sayfanın üstündeki tokmak simgesine basın. Anahtar kelimeleri yazın, '
+        'Yargıtay, UYAP Emsal (istinaf ve ilk derece) ya da Danıştay\'ı seçin. '
+        'Tam ifade için tırnak ("kesin süre"), dışlamak için eksi (-ceza) '
+        'kullanın. Kararı açınca kelimeler sarıyla işaretlenir; "Dosyaya '
+        'kaydet" ile kararı dosyanın Belgeler sekmesine eklersiniz.',
+    ['emsal', 'içtihat', 'yargıtay', 'danıştay', 'karar ara', 'emsal karar'],
+  ),
+  KilavuzMaddesi(
+    'Genel arama',
+    'Ana sayfanın üstündeki büyüteçle müvekkil adı, esas no, mahkeme, not, '
+        'görüşme ve belge adlarında arayın. "Belgelerin içinde de ara"yı '
+        'açarsanız PDF, UDF ve Word belgelerinin metni de taranır.',
+    ['ara', 'arama', 'bul', 'müvekkil bul', 'esas no ara'],
+  ),
+  KilavuzMaddesi(
+    'Aylık özet',
+    'Ana sayfanın üstündeki grafik simgesi: seçtiğiniz aydaki duruşmalar, '
+        'son günler, beklenen taksitler, alınan ücret ve avanslar, masraflar.',
+    ['aylık', 'özet', 'rapor', 'ay', 'gelir', 'tahsilat'],
+  ),
+  KilavuzMaddesi(
+    'Google / Outlook takvimine aktarma',
+    'Ana sayfanın üstündeki paylaş simgesiyle duruşmalar ve son günler bir '
+        'takvim dosyasına (.ics) kaydedilir. Outlook\'ta açıp ekleyin; Google '
+        'Takvim\'de bilgisayardan Ayarlar → İçe aktar ile yükleyin. Tekrar '
+        'aktarınca kayıtlar çoğalmaz.',
+    ['takvim', 'google takvim', 'outlook', 'aktar', 'ics', 'senkron'],
+  ),
+  KilavuzMaddesi(
+    'Adli tatil ve resmî tatiller',
+    'Son gün hafta sonu, resmî tatil ya da bayrama düşerse ilk iş gününe '
+        'kayar. Adli tatile (20 Temmuz–31 Ağustos) düşen süreler hukukta 7 '
+        'Eylül\'e (HMK 104), ceza dosyalarında 3 Eylül\'e (CMK 331) uzar. '
+        'Acele işlerde uzama olmaz; Ayarlar → Görünüm\'den kapatabilir ya da '
+        'son günü elle düzeltebilirsiniz.',
+    ['adli tatil', 'tatil', 'bayram', 'uzatma', 'hmk 104'],
+  ),
+  KilavuzMaddesi(
     'Yeni dosya ekleme',
     'Dosyalar sekmesinde sağ alttaki + düğmesine basın. Esas no, mahkeme, '
         'müvekkil ve müvekkil sıfatını (davacı, davalı vb.) girin. Müvekkil '

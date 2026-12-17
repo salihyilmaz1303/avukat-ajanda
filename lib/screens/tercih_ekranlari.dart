@@ -215,6 +215,17 @@ class GorunumAyarlari extends StatelessWidget {
       listenable: t,
       builder: (context, _) => Column(
         children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.beach_access_outlined),
+            title: const Text('Adli tatilde süreleri uzat'),
+            subtitle: const Text(
+              'Son gün 20 Temmuz–31 Ağustos arasına düşerse hukukta 7 Eylül\'e '
+              '(HMK 104), cezada 3 Eylül\'e (CMK 331) uzatılır; resmî tatil ve '
+              'bayramlar her zaman atlanır',
+            ),
+            value: t.adliTatil,
+            onChanged: (v) => t.adliTatilAyarla = v,
+          ),
           ListTile(
             leading: const Icon(Icons.format_size),
             title: const Text('Yazı boyutu'),

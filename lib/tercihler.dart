@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'tarih.dart' show adliTatilUzatmasi;
+
 /// Kullanıcının ayarladığı tercihler. Uygulama açılışında yüklenir.
 class Tercihler extends ChangeNotifier {
   Tercihler._();
@@ -26,6 +28,7 @@ class Tercihler extends ChangeNotifier {
 
   // Güvenlik
   bool kilit = false; // parmak izi / Windows Hello
+  bool adliTatil = true; // süreleri adli tatilde uzat
   int kilitDakika = 1; // arka planda bu kadar kaldıysa yeniden sor
 
   // Otomatik tebligat yakalama
@@ -67,6 +70,8 @@ class Tercihler extends ChangeNotifier {
     uyapAdresi = p.getString('t_uyapAdresi') ?? uyapAdresi;
     kilit = p.getBool('t_kilit') ?? kilit;
     kilitDakika = p.getInt('t_kilitDakika') ?? kilitDakika;
+    adliTatil = p.getBool('t_adliTatil') ?? adliTatil;
+    adliTatilUzatmasi = adliTatil;
     epostaTakip = p.getBool('t_epostaTakip') ?? epostaTakip;
     smsTakip = p.getBool('t_smsTakip') ?? smsTakip;
     epostaSorgusu = p.getString('t_epostaSorgusu') ?? epostaSorgusu;
@@ -95,6 +100,11 @@ class Tercihler extends ChangeNotifier {
   set acilisSekmesiAyarla(int v) => _int('acilisSekmesi', acilisSekmesi = v);
   set yaklasanGunAyarla(int v) => _int('yaklasanGun', yaklasanGun = v);
   set kilitAyarla(bool v) => _bool('kilit', kilit = v);
+  set adliTatilAyarla(bool v) {
+    adliTatilUzatmasi = v;
+    _bool('adliTatil', adliTatil = v);
+  }
+
   set kilitDakikaAyarla(int v) => _int('kilitDakika', kilitDakika = v);
   set epostaTakipAyarla(bool v) => _bool('epostaTakip', epostaTakip = v);
   set smsTakipAyarla(bool v) => _bool('smsTakip', smsTakip = v);

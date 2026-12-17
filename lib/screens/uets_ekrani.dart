@@ -835,6 +835,49 @@ class _UetsEkraniState extends State<UetsEkrani> {
     final e = _evrak!;
     e.dosyaId = d.id;
     final baslik = context.depo.dosyaBasligi(d.id);
+    // Duruşmalar: dosya sayfasındaki ve "Duruşma" sekmesindeki saatli tarihler
+    _durum('$baslik: duruşmalar okunuyor…');
+    final bugun = gunBasi(DateTime.now());
+    final onceki = <DateTime>{};
+    void ekle(Iterable<DateTime> l) {
+      final depo = context.depo;
+      for (final t in l) {
+        if (t.isBefore(bugun.subtract(const Duration(days: 400)))) continue;
+        if (depo.dosyaDurusmalari(d.id).any((x) => x.tarih == t)) continue;
+        depo.durusmaKaydet(Durusma(id: yeniId(), dosyaId: d.id, tarih: t));
+      }
+    }
+
+    // 1) Sayfada "duruşma" geçen satırlardaki saatli tarihler
+    final ilk = '${(await _oku())['metin']}';
+    if (!mounted) return;
+    onceki.addAll(saatliTarihler(ilk));
+    ekle(
+      saatliTarihler(
+        ilk
+            .split('\n')
+            .where(
+              (l) =>
+                  RegExp('duruşma|durusma', caseSensitive: false).hasMatch(l),
+            )
+            .join('\n'),
+      ),
+    );
+    // 2) "Duruşma" sekmesi açılınca yeni görünen saatli tarihler
+    try {
+      final r = await w.callAsyncJavaScript(
+        _menuBetigi,
+        arguments: {
+          'kelimeler': ['duruşmalar', 'duruşma bilgileri', 'duruşma'],
+        },
+      );
+      if (r == true) {
+        await _bekle(2000);
+        final ikinci = '${(await _oku())['metin']}';
+        if (!mounted) return;
+        ekle(saatliTarihler(ikinci).where((t) => !onceki.contains(t)));
+      }
+    } catch (_) {}
     _durum('$baslik: Evraklar açılıyor…');
     try {
       await w.callAsyncJavaScript(

@@ -1,3 +1,9 @@
+- Emsal karar arama (yapay zekâsız): Yargıtay, UYAP Emsal ve Danıştay'ın kendi arama servisiyle; kelimeler karar metninde işaretlenir, istediğiniz kararı dosyaya kaydedersiniz (ana sayfadaki tokmak simgesi)
+- UYAP'tan dosya çekerken duruşma tarih ve saatleri de ajandaya işlenir
+- Adli tatile düşen süreler hukukta 7 Eylül'e, cezada 3 Eylül'e uzar; resmî tatil ve bayramlar atlanır
+- Duruşmaları ve son günleri Google / Outlook takvimine aktarma (ana sayfadaki paylaş simgesi)
+- Genel arama: müvekkil, esas no, not, görüşme ve belge içinde (büyüteç)
+- Aylık özet: duruşmalar, son günler, taksitler, alınan ücret/avans ve masraflar
 - UYAP'ta "Dosyaları çek"e basınca: "Vekili olduğum tüm dosyaları çek" (dosyaları tek tek açar, uygulamada yoksa oluşturur, Evraklar'daki tüm belgeleri dosyanın Belgeler sekmesine ekler), "Uygulamadaki dosyalarımı sorgula" (yargı türü, mahkeme ve esas no'yu kendisi doldurur) ve "Açık dosyanın evraklarını çek"
 - UETS'de "Tebligatları çek"e basınca iki seçenek: "Okunmamış tebligatlar" ve "Tüm tebligatlar". Uygulama seçilen tebligatları sırayla açar, üst yazı ve evrakı indirip Tebligatlarım'a ekler, süreleri atar (istediğiniz an "Durdur" diyebilirsiniz)
 - UETS artık bilgisayarda da uygulamanın içinde açılıyor (telefondaki gibi). Giriş yaptıktan sonra "Tebligatları çek"e basın: tebligat listesi okunur, açtığınız/indirdiğiniz tebligat ve üst yazı PDF'leri kendiliğinden "Tebligatlarım"a ve ilgili dosyanın Belgeler sekmesine kaydedilir

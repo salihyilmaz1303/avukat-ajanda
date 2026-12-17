@@ -69,17 +69,35 @@ bool isGunuMu(DateTime d) =>
 /// Adli tatil: 20 Temmuz – 31 Ağustos.
 bool adliTatilMi(DateTime d) => (d.month == 7 && d.day >= 20) || d.month == 8;
 
+/// Adli tatile denk gelen süreleri uzat (Ayarlar'dan kapatılabilir).
+bool adliTatilUzatmasi = true;
+
 class SureSonucu {
   final DateTime sonGun;
   final DateTime hamSonGun;
   final bool kaydirildi;
   final bool adliTatil;
-  SureSonucu(this.sonGun, this.hamSonGun, this.kaydirildi, this.adliTatil);
+
+  /// Adli tatil nedeniyle uzatıldıysa yasal dayanak (HMK 104 / CMK 331).
+  final String? uzatma;
+  SureSonucu(
+    this.sonGun,
+    this.hamSonGun,
+    this.kaydirildi,
+    this.adliTatil, {
+    this.uzatma,
+  });
 }
 
 /// Tebliğ tarihine süreyi ekler; son gün tatile denk gelirse ilk iş gününe
 /// kaydırır. Sonuç yalnızca öneridir.
-SureSonucu sureHesapla(DateTime teblig, int miktar, String birim) {
+SureSonucu sureHesapla(
+  DateTime teblig,
+  int miktar,
+  String birim, {
+  bool ceza = false,
+  bool? adliTatilUzat,
+}) {
   final t = gunBasi(teblig);
   DateTime ham;
   switch (birim) {
@@ -97,10 +115,25 @@ SureSonucu sureHesapla(DateTime teblig, int miktar, String birim) {
       ham = DateTime(t.year, t.month, t.day + miktar);
   }
   var son = ham;
+  String? uzatma;
+  // HMK 104: adli tatile rastlayan süre, tatilin bittiği günden itibaren
+  // 1 hafta; CMK 331/4: 3 gün uzatılmış sayılır.
+  if ((adliTatilUzat ?? adliTatilUzatmasi) && adliTatilMi(son)) {
+    son = DateTime(son.year, 8, 31 + (ceza ? 3 : 7));
+    uzatma = ceza
+        ? 'CMK 331/4: adli tatil bitiminden itibaren 3 gün'
+        : 'HMK 104: adli tatil bitiminden itibaren 1 hafta';
+  }
   while (!isGunuMu(son)) {
     son = DateTime(son.year, son.month, son.day + 1);
   }
-  return SureSonucu(son, ham, !ayniGun(son, ham), adliTatilMi(son));
+  return SureSonucu(
+    son,
+    ham,
+    uzatma == null && !ayniGun(son, ham),
+    adliTatilMi(ham),
+    uzatma: uzatma,
+  );
 }
 
 final _para = NumberFormat('#,##0.00', 'tr_TR');

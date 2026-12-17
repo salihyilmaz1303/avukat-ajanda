@@ -62,6 +62,7 @@ const belgeTurleri = [
   'Yargıtay kararı',
   'Tebligat',
   'Tebligat üst yazısı',
+  'Emsal karar',
   'Makbuz',
   'Diğer',
 ];

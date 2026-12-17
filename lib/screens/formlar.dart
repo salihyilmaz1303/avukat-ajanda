@@ -563,7 +563,12 @@ class _SonucFormuState extends State<SonucFormu> {
   SureSonucu? get _hesap {
     final m = int.tryParse(sureMiktar.text);
     if (!sureVar || m == null) return null;
-    return sureHesapla(widget.durusma.tarih, m, birim);
+    return sureHesapla(
+      widget.durusma.tarih,
+      m,
+      birim,
+      ceza: context.depo.dosya(widget.durusma.dosyaId)?.tur == 'Ceza',
+    );
   }
 
   void _kaydet() {
@@ -704,7 +709,14 @@ class SureBilgisi extends StatelessWidget {
               Text(
                 '${gunFmt(h.hamSonGun)} tatile denk geldiği için ilk iş gününe kaydırıldı.',
               ),
-            if (h.adliTatil)
+            if (h.uzatma != null)
+              Text(
+                '${gunFmt(h.hamSonGun)} adli tatile denk geldiği için '
+                'uzatıldı (${h.uzatma}). Acele işlerde adli tatil süreyi '
+                'uzatmaz; öyleyse son günü elle düzeltin.',
+                style: const TextStyle(color: sureRengi),
+              )
+            else if (h.adliTatil)
               const Text(
                 'Dikkat: son gün adli tatil dönemine denk geliyor.',
                 style: TextStyle(color: sureRengi),
@@ -786,7 +798,12 @@ class _IsFormuState extends State<IsFormu> {
   SureSonucu? get _hesap {
     final m = int.tryParse(miktar.text);
     if (i.tebligTarihi == null || m == null) return null;
-    return sureHesapla(i.tebligTarihi!, m, i.sureBirim);
+    return sureHesapla(
+      i.tebligTarihi!,
+      m,
+      i.sureBirim,
+      ceza: context.depo.dosya(i.dosyaId)?.tur == 'Ceza',
+    );
   }
 
   void _yenidenHesapla() {

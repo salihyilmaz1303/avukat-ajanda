@@ -105,3 +105,22 @@ String? _eslestir(String esas, String mahkeme, List<Dosya> dosyalar) {
           adaylar.first)
       .id;
 }
+
+/// Metindeki saatli tarihler (duruşma olabilecekler), tekrarsız.
+List<DateTime> saatliTarihler(String metin) {
+  final l = <DateTime>[];
+  for (final m in _tarihSaatRe.allMatches(metin)) {
+    if (m.group(4) == null) continue;
+    final g = int.parse(m.group(1)!),
+        a = int.parse(m.group(2)!),
+        y = int.parse(m.group(3)!),
+        s = int.parse(m.group(4)!),
+        dk = int.parse(m.group(5)!);
+    if (g < 1 || g > 31 || a < 1 || a > 12 || y < 2000 || s > 23 || dk > 59) {
+      continue;
+    }
+    final t = DateTime(y, a, g, s, dk);
+    if (!l.contains(t)) l.add(t);
+  }
+  return l;
+}

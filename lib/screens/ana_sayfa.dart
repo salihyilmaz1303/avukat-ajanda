@@ -5,6 +5,8 @@ import '../tarih.dart';
 import '../tema.dart';
 import '../tercihler.dart';
 import 'formlar.dart';
+import 'araclar.dart';
+import 'emsal_ekrani.dart';
 import 'gorusmeler.dart';
 import 'uets_ekrani.dart';
 import 'uyap_ekrani.dart';
@@ -158,7 +160,36 @@ class AnaSayfa extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Bugün')),
+      appBar: AppBar(
+        title: const Text('Bugün'),
+        actions: [
+          IconButton(
+            tooltip: 'Ara',
+            icon: const Icon(Icons.search),
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const GenelAramaEkrani())),
+          ),
+          IconButton(
+            tooltip: 'Emsal karar ara',
+            icon: const Icon(Icons.gavel),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const EmsalEkrani())),
+          ),
+          IconButton(
+            tooltip: 'Aylık özet',
+            icon: const Icon(Icons.insights_outlined),
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const AylikOzetEkrani())),
+          ),
+          IconButton(
+            tooltip: 'Google / Outlook takvimine aktar',
+            icon: const Icon(Icons.ios_share),
+            onPressed: () => takvimeAktar(context),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _hizliEkle(context),
         icon: const Icon(Icons.add),
