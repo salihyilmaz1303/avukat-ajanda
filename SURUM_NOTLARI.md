@@ -1,3 +1,4 @@
+- Emsal karar arama düzeltildi: arama artık sitenin kendi sayfası üzerinden (uygulama içi tarayıcıda) yapılıyor. Site doğrulama isterse sayfa açılır; bir kez doğrulayıp "Doğrulamayı geçtim, ara"ya basın
 - Emsal karar arama (yapay zekâsız): Yargıtay, UYAP Emsal ve Danıştay'ın kendi arama servisiyle; kelimeler karar metninde işaretlenir, istediğiniz kararı dosyaya kaydedersiniz (ana sayfadaki tokmak simgesi)
 - UYAP'tan dosya çekerken duruşma tarih ve saatleri de ajandaya işlenir
 - Adli tatile düşen süreler hukukta 7 Eylül'e, cezada 3 Eylül'e uzar; resmî tatil ve bayramlar atlanır

@@ -88,9 +88,55 @@ String emsalSorgusu(String q, {required bool hepsi}) {
       .join(' ');
 }
 
+/// Sitenin kendi sayfası içinden istek (uygulama içi tarayıcı):
+/// (yol, JSON gövde ya da GET için null) → (durum kodu, metin).
+typedef SayfaIstegi = Future<(int, String)> Function(
+  EmsalKaynak k,
+  String yol,
+  String? govde,
+);
+
+/// Site güvenlik doğrulaması istiyor (kullanıcı tarayıcıda geçmeli).
+class DogrulamaGerekli implements Exception {
+  final EmsalKaynak kaynak;
+  DogrulamaGerekli(this.kaynak);
+  @override
+  String toString() =>
+      '${kaynak.ad} sitesi güvenlik doğrulaması istiyor. Açılan sayfada '
+      'doğrulamayı tamamlayın, sonra tekrar arayın.';
+}
+
 class EmsalIstemci {
   final http.Client _c;
-  EmsalIstemci([http.Client? c]) : _c = c ?? http.Client();
+  final SayfaIstegi? sayfa;
+  EmsalIstemci({http.Client? istemci, this.sayfa})
+    : _c = istemci ?? http.Client();
+
+  Future<(int, String)> _istek(EmsalKaynak k, String yol, String? govde) async {
+    final s = sayfa;
+    if (s != null) return s(k, yol, govde);
+    await _oturum(k);
+    final u = Uri.parse('${k.adres}$yol');
+    final r = govde == null
+        ? await _c.get(u, headers: _h(k)).timeout(const Duration(seconds: 30))
+        : await _c
+              .post(u, headers: _h(k), body: govde)
+              .timeout(const Duration(seconds: 30));
+    return (r.statusCode, utf8.decode(r.bodyBytes, allowMalformed: true));
+  }
+
+  /// Cevap JSON değilse ya da erişim reddedildiyse doğrulama gerekir.
+  Map<String, dynamic> _json(EmsalKaynak k, (int, String) r) {
+    final (kod, metin) = r;
+    if (kod == 403 || kod == 405 || kod == 429) throw DogrulamaGerekli(k);
+    if (kod != 200) throw EmsalHatasi('${k.ad} $kod döndü.');
+    try {
+      final j = jsonDecode(metin);
+      if (j is Map<String, dynamic>) return j;
+    } catch (_) {}
+    throw DogrulamaGerekli(k);
+  }
+
   final _cerezler = <String, String>{};
 
   static const _basliklar = {
@@ -134,20 +180,6 @@ class EmsalIstemci {
   /// Sayfa [sayfa] (1'den) için 10 sonuç.
   Future<EmsalSonuc> ara(EmsalKaynak k, String sorgu, {int sayfa = 1}) async {
     const boyut = 10;
-    await _oturum(k);
-    if (k.aramaAdimi) {
-      try {
-        await _c
-            .post(
-              Uri.parse('${k.adres}/arama'),
-              headers: _h(k),
-              body: jsonEncode({
-                'data': {'aranan': sorgu, 'arananKelime': sorgu},
-              }),
-            )
-            .timeout(const Duration(seconds: 20));
-      } catch (_) {}
-    }
     final govde = k.kelimeDizisi
         ? {
             'data': {
@@ -167,25 +199,7 @@ class EmsalIstemci {
               'pageNumber': sayfa,
             },
           };
-    final r = await _c
-        .post(
-          Uri.parse('${k.adres}/aramalist'),
-          headers: _h(k),
-          body: jsonEncode(govde),
-        )
-        .timeout(const Duration(seconds: 30));
-    if (r.statusCode != 200) {
-      throw EmsalHatasi('${k.ad} ${r.statusCode} döndü.');
-    }
-    final Map<String, dynamic> j;
-    try {
-      j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-    } catch (_) {
-      throw EmsalHatasi(
-        '${k.ad} beklenmeyen bir cevap verdi (site güvenlik doğrulaması '
-        'istiyor olabilir). Biraz sonra tekrar deneyin.',
-      );
-    }
+    final j = _json(k, await _istek(k, '/aramalist', jsonEncode(govde)));
     final d = (j['data'] as Map?) ?? const {};
     final satirlar = (d['data'] as List?) ?? const [];
     final toplam = (d['recordsFiltered'] as num?)?.toInt();
@@ -211,19 +225,16 @@ class EmsalIstemci {
     if (!RegExp(r'^\d{1,20}$').hasMatch(k.id)) {
       throw EmsalHatasi('Geçersiz karar kimliği.');
     }
-    await _oturum(k.kaynak);
-    final r = await _c
-        .get(
-          Uri.parse(
-            '${k.kaynak.adres}/getDokuman?id=${k.id}${k.kaynak.belgeEki}',
-          ),
-          headers: _h(k.kaynak),
-        )
-        .timeout(const Duration(seconds: 30));
-    if (r.statusCode != 200) {
-      throw EmsalHatasi('Karar alınamadı (${r.statusCode}).');
+    final (kod, govde) = await _istek(
+      k.kaynak,
+      '/getDokuman?id=${k.id}${k.kaynak.belgeEki}',
+      null,
+    );
+    if (kod == 403 || kod == 405 || kod == 429) {
+      throw DogrulamaGerekli(k.kaynak);
     }
-    var ham = utf8.decode(r.bodyBytes, allowMalformed: true);
+    if (kod != 200) throw EmsalHatasi('Karar alınamadı ($kod).');
+    var ham = govde;
     try {
       final j = jsonDecode(ham);
       if (j is Map && j['data'] is String) ham = j['data'] as String;

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:webview_all/webview_all.dart';
 
 import '../belge_deposu.dart';
 import '../emsal.dart';
@@ -10,6 +12,7 @@ import '../ortak.dart';
 import '../store.dart';
 import '../zabit.dart' show trKucuk;
 import 'formlar.dart';
+import 'uets_ekrani.dart' show gomuluTarayiciVar;
 
 /// Emsal karar arama (yapay zekâsız, kelimeyle).
 class EmsalEkrani extends StatefulWidget {
@@ -20,7 +23,68 @@ class EmsalEkrani extends StatefulWidget {
 }
 
 class _EmsalEkraniState extends State<EmsalEkrani> {
-  final _ist = EmsalIstemci();
+  late final EmsalIstemci _ist;
+  WebViewController? _w;
+  Completer<void>? _yuklendi;
+  bool _siteGoster = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (gomuluTarayiciVar) {
+      try {
+        _w = WebViewController()
+          ..setJavaScriptMode(JavaScriptMode.unrestricted)
+          ..setNavigationDelegate(
+            NavigationDelegate(
+              onPageFinished: (_) {
+                final c = _yuklendi;
+                if (c != null && !c.isCompleted) c.complete();
+              },
+            ),
+          );
+      } catch (_) {
+        _w = null;
+      }
+    }
+    _ist = EmsalIstemci(sayfa: _w == null ? null : _sayfaIstegi);
+  }
+
+  /// Sitenin kendi sayfasından (oturum çerezleri ve doğrulamayla) istek.
+  Future<(int, String)> _sayfaIstegi(
+    EmsalKaynak k,
+    String yol,
+    String? govde,
+  ) async {
+    final w = _w!;
+    final simdi = await w.currentUrl() ?? '';
+    if (!simdi.startsWith(k.adres)) {
+      _yuklendi = Completer<void>();
+      await w.loadRequest(Uri.parse('${k.adres}/'));
+      await _yuklendi!.future.timeout(
+        const Duration(seconds: 25),
+        onTimeout: () {},
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+    }
+    final r = await w.callAsyncJavaScript(
+      '''
+var ayar = {credentials: 'include', headers: {'Accept': 'application/json, text/plain, */*', 'X-Requested-With': 'XMLHttpRequest'}};
+if (govde !== null) {
+  ayar.method = 'POST';
+  ayar.headers['Content-Type'] = 'application/json; charset=UTF-8';
+  ayar.body = govde;
+}
+var y = await fetch(yol, ayar);
+return JSON.stringify({durum: y.status, metin: await y.text()});
+''',
+      arguments: {'yol': yol, 'govde': govde},
+      timeout: const Duration(seconds: 40),
+    );
+    final j = jsonDecode('$r') as Map;
+    return ((j['durum'] as num).toInt(), '${j['metin']}');
+  }
+
   final _q = TextEditingController();
   EmsalKaynak _kaynak = emsalKaynaklari.first;
   bool _hepsi = true;
@@ -56,6 +120,11 @@ class _EmsalEkraniState extends State<EmsalEkrani> {
         _toplam = r.toplam;
         _sayfa++;
       });
+    } on DogrulamaGerekli catch (e) {
+      setState(() {
+        _hata = '$e';
+        _siteGoster = _w != null;
+      });
     } catch (e) {
       setState(() => _hata = '$e');
     } finally {
@@ -67,112 +136,158 @@ class _EmsalEkraniState extends State<EmsalEkrani> {
   Widget build(BuildContext context) {
     final dahaVar = _toplam != null && _sonuc.length < _toplam!;
     return Scaffold(
-      appBar: AppBar(title: const Text('Emsal karar ara')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              TextField(
-                controller: _q,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _ara(),
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: 'Anahtar kelimeler',
-                  hintText: 'Örn. kira tespit "hakkaniyet indirimi"',
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.search),
-                    onPressed: _ara,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final k in emsalKaynaklari)
-                    ChoiceChip(
-                      label: Text(k.ad),
-                      selected: _kaynak == k,
-                      onSelected: (_) => setState(() => _kaynak = k),
+      appBar: AppBar(
+        title: const Text('Emsal karar ara'),
+        actions: [
+          if (_w != null)
+            TextButton.icon(
+              onPressed: () => setState(() => _siteGoster = !_siteGoster),
+              icon: Icon(_siteGoster ? Icons.visibility_off : Icons.public),
+              label: Text(_siteGoster ? 'Siteyi gizle' : 'Siteyi göster'),
+            ),
+        ],
+      ),
+      body: _w == null
+          ? _liste(dahaVar)
+          : Column(
+              children: [
+                if (_siteGoster) ...[
+                  Container(
+                    width: double.infinity,
+                    color: Theme.of(context).colorScheme.tertiaryContainer,
+                    padding: const EdgeInsets.all(10),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Sitede doğrulama ("robot değilim" vb.) çıkarsa '
+                            'tamamlayın, sonra "Doğrulamayı geçtim, ara"ya basın.',
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: () {
+                            setState(() => _siteGoster = false);
+                            _ara();
+                          },
+                          child: const Text('Doğrulamayı geçtim, ara'),
+                        ),
+                      ],
                     ),
-                  FilterChip(
-                    label: const Text('Kelimelerin hepsi geçsin'),
-                    selected: _hepsi,
-                    onSelected: (v) => setState(() => _hepsi = v),
                   ),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  'İpucu: tam ifade için tırnak kullanın ("kesin süre"), '
-                  'bir kelimeyi dışlamak için başına - koyun (-ceza). Kararlar '
-                  'cihaza kaydedilmez; yalnız "Dosyaya kaydet" dediğiniz karar '
-                  'saklanır.',
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                  Expanded(flex: 3, child: WebViewWidget(controller: _w!)),
+                ] else
+                  SizedBox(height: 1, child: WebViewWidget(controller: _w!)),
+                Expanded(flex: 2, child: _liste(dahaVar)),
+              ],
+            ),
+    );
+  }
+
+  Widget _liste(bool dahaVar) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            TextField(
+              controller: _q,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _ara(),
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                labelText: 'Anahtar kelimeler',
+                hintText: 'Örn. kira tespit "hakkaniyet indirimi"',
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.search),
+                  onPressed: _ara,
                 ),
               ),
-              if (_toplam != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    '$_toplam karar bulundu',
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final k in emsalKaynaklari)
+                  ChoiceChip(
+                    label: Text(k.ad),
+                    selected: _kaynak == k,
+                    onSelected: (_) => setState(() => _kaynak = k),
+                  ),
+                FilterChip(
+                  label: const Text('Kelimelerin hepsi geçsin'),
+                  selected: _hepsi,
+                  onSelected: (v) => setState(() => _hepsi = v),
+                ),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                'İpucu: tam ifade için tırnak kullanın ("kesin süre"), '
+                'bir kelimeyi dışlamak için başına - koyun (-ceza). Kararlar '
+                'cihaza kaydedilmez; yalnız "Dosyaya kaydet" dediğiniz karar '
+                'saklanır.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            ),
+            if (_toplam != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  '$_toplam karar bulundu',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            if (_hata != null)
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(_hata!),
+                ),
+              ),
+            for (final k in _sonuc)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.gavel),
+                  title: Text(
+                    '${k.kaynak.onEk}${k.daire}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                ),
-              if (_hata != null)
-                Card(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(_hata!),
+                  subtitle: Text(
+                    'E. ${k.esasNo}  K. ${k.kararNo}  ·  ${k.kararTarihi}',
                   ),
-                ),
-              for (final k in _sonuc)
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.gavel),
-                    title: Text(
-                      '${k.kaynak.onEk}${k.daire}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      'E. ${k.esasNo}  K. ${k.kararNo}  ·  ${k.kararTarihi}',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => EmsalKararEkrani(
-                          k,
-                          istemci: _ist,
-                          kelimeler: emsalKelimeleri(_sorgu),
-                          dosyaId: widget.dosyaId,
-                        ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => EmsalKararEkrani(
+                        k,
+                        istemci: _ist,
+                        kelimeler: emsalKelimeleri(_sorgu),
+                        dosyaId: widget.dosyaId,
                       ),
                     ),
                   ),
                 ),
-              if (_yukleniyor)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (dahaVar)
-                Center(
-                  child: TextButton(
-                    onPressed: () => _ara(devam: true),
-                    child: const Text('Daha fazla göster'),
-                  ),
+              ),
+            if (_yukleniyor)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (dahaVar)
+              Center(
+                child: TextButton(
+                  onPressed: () => _ara(devam: true),
+                  child: const Text('Daha fazla göster'),
                 ),
-              if (!_yukleniyor && _toplam == 0)
-                const BosMesaj('Bu kelimelerle karar bulunamadı.'),
-            ],
-          ),
+              ),
+            if (!_yukleniyor && _toplam == 0)
+              const BosMesaj('Bu kelimelerle karar bulunamadı.'),
+          ],
         ),
       ),
     );

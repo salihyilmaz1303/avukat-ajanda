@@ -64,7 +64,7 @@ void main() {
     final c = MockClient((r) async {
       if (r.url.path.endsWith('aramalist')) {
         final g = jsonDecode(r.body) as Map;
-        expect(g['data']['arananKelime'], '+kira');
+        expect((g["data"] as Map)["arananKelime"], "+kira");
         return http.Response(
           jsonEncode({
             'data': {
@@ -98,7 +98,7 @@ void main() {
         headers: {'set-cookie': 'JSESSIONID=abc; Path=/'},
       );
     });
-    final ist = EmsalIstemci(c);
+    final ist = EmsalIstemci(istemci: c);
     final s = await ist.ara(emsalKaynaklari.first, '+kira');
     expect(s.toplam, 1);
     expect(s.kararlar.single.baslik, contains('3. Hukuk Dairesi'));
