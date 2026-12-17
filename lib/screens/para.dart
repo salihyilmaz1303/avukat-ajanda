@@ -62,7 +62,7 @@ Future<Belge?> belgeYukle(
       : secilenAd;
 
   // Tür ve ad sor
-  var secilenTur = tur ?? _turTahmin(yalinAd);
+  var secilenTur = tur ?? belgeTuruTahmin(yalinAd);
   final adCtrl = TextEditingController(text: yalinAd);
   final tamam = await showDialog<bool>(
     context: context,
@@ -125,7 +125,7 @@ Future<Belge?> belgeYukle(
   }
 }
 
-String _turTahmin(String ad) {
+String belgeTuruTahmin(String ad) {
   final a = ad.toLowerCase();
   if (a.contains('dava') && a.contains('dilek')) return 'Dava dilekçesi';
   if (a.contains('cevab')) return 'Cevaba cevap / ikinci cevap';

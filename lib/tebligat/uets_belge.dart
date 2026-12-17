@@ -161,7 +161,7 @@ TebligatAnalizi tebligatAnaliz(String metin, List<Dosya> dosyalar) {
   );
 }
 
-String _uzanti(Uint8List v, String ad) {
+String belgeUzantisi(Uint8List v, String ad) {
   if (v.length > 4 && v[0] == 0x25 && v[1] == 0x50 && v[2] == 0x44) {
     return '.pdf'; // %PD
   }
@@ -206,7 +206,7 @@ class TebligatToplayici {
   /// Belgeyi kaydeder; desteklenmeyen ya da daha önce kaydedilmiş belgede
   /// null döner.
   Future<Belge?> belgeGeldi(Uint8List veri, String ad) async {
-    final uzanti = _uzanti(veri, ad);
+    final uzanti = belgeUzantisi(veri, ad);
     if (uzanti.isEmpty || veri.length < 200) return null;
     final imza = belgeImzasi(veri);
     if (_imzalar.contains(imza)) return null;

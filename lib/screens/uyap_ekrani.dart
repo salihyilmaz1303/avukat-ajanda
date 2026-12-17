@@ -20,6 +20,7 @@ final uyapPortal = Portal(
       'listesinde Ctrl+A ve Ctrl+C ile kopyalayın, buraya dönüp "Sayfa '
       'metnini yapıştır"a basın.',
   isle: uyapMetniniIsle,
+  evrakYakala: true,
 );
 
 class UyapEkrani extends StatelessWidget {
