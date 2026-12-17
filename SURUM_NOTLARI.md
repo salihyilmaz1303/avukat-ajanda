@@ -1,3 +1,4 @@
+- UETS'de "Tebligatları çek"e basınca iki seçenek: "Okunmamış tebligatlar" ve "Tüm tebligatlar". Uygulama seçilen tebligatları sırayla açar, üst yazı ve evrakı indirip Tebligatlarım'a ekler, süreleri atar (istediğiniz an "Durdur" diyebilirsiniz)
 - UETS artık bilgisayarda da uygulamanın içinde açılıyor (telefondaki gibi). Giriş yaptıktan sonra "Tebligatları çek"e basın: tebligat listesi okunur, açtığınız/indirdiğiniz tebligat ve üst yazı PDF'leri kendiliğinden "Tebligatlarım"a ve ilgili dosyanın Belgeler sekmesine kaydedilir
 - Tebligattaki süre (ör. "tebliğinden itibaren 2 hafta içinde") okunur, son gün tebliğ tarihinden (UETS'ye ulaşma + 5 gün) hesaplanır; isterseniz "Süreyi düzenle" ile değiştirirsiniz
 - Yeni "Tebligatlarım" ekranı: Yapılacaklar ekranının üstündeki klasör simgesi

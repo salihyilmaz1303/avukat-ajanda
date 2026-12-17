@@ -189,6 +189,15 @@ class TebligatToplayici {
   /// UETS liste sayfasından okunan tebligatlar (esas no → ulaşma tarihi).
   List<UetsTebligat> liste = const [];
 
+  /// Toplu çekmede şu an açılan listedeki satır (ulaşma tarihi için).
+  UetsTebligat? aktif;
+
+  /// Sonraki belge yeni bir tebligat grubuna başlasın.
+  void yeniGrup() {
+    _sonGrup = null;
+    _sonEsas = null;
+  }
+
   final _imzalar = <String>{};
   String? _sonGrup;
   String? _sonEsas;
@@ -273,7 +282,7 @@ class TebligatToplayici {
 
     // Ulaşma tarihi: belgede yazıyorsa o, yoksa UETS listesinde aynı esas no,
     // o da yoksa bugün (avukat düzeltebilir).
-    var ulasma = a.ulasma;
+    var ulasma = a.ulasma ?? aktif?.tarih;
     if (ulasma == null && a.esasNo != null) {
       ulasma = liste
           .where((t) => t.esasNo == a.esasNo)

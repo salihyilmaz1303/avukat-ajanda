@@ -97,6 +97,25 @@ const _yakalamaBetigi = r'''
     try { if (o instanceof Blob) gonder(o, ''); } catch (e) {}
     return eskiURL.apply(this, arguments);
   };
+  var eskiPencere = window.open;
+  window.open = function (u) {
+    try {
+      if (u && window.fetch) {
+        var tam = new URL(u, location.href).href;
+        window.fetch(tam, {credentials: 'include'}).then(function (y) {
+          var t = (y.headers.get('content-type') || '').toLowerCase();
+          if (t.indexOf('pdf') >= 0 || t.indexOf('octet') >= 0 || t.indexOf('zip') >= 0) {
+            var cd = y.headers.get('content-disposition') || '';
+            y.blob().then(function (b) { gonder(b, cd); });
+          } else {
+            location.href = tam;
+          }
+        }).catch(function () { location.href = tam; });
+        return null;
+      }
+    } catch (e) {}
+    return eskiPencere.apply(window, arguments);
+  };
   var eskiFetch = window.fetch;
   if (eskiFetch) {
     window.fetch = function () {
@@ -160,6 +179,97 @@ return await new Promise(function (ok) {
 });
 ''';
 
+const _satirSecici =
+    'tbody tr, [role=row], .list-group-item, mat-row, .mat-row, '
+    '.tebligat-item, .card.tebligat, li.tebligat';
+
+/// Listedeki tebligat satırları: metin ve okunmamış mı.
+const _satirlarBetigi = r'''
+var sonuc = [];
+var gor = {};
+document.querySelectorAll(secici).forEach(function (r) {
+  if (r.closest('thead')) return;
+  var t = (r.innerText || '').replace(/\s+/g, ' ').trim();
+  if (t.length < 8 || t.length > 700 || gor[t]) return;
+  if (!/\d{1,2}[./-]\d{1,2}[./-]\d{4}/.test(t)) return;
+  gor[t] = 1;
+  var kalin = parseInt(getComputedStyle(r).fontWeight) >= 600;
+  var ic = r.querySelector('td, span, div, a');
+  if (ic && parseInt(getComputedStyle(ic).fontWeight) >= 600) kalin = true;
+  var k = (String(r.getAttribute('class') || '') + ' ' + t).toLowerCase();
+  var okunmamis = kalin || /unread|okunmam|okunmad|not-read|yeni tebligat|\bnew\b/.test(k);
+  if (/\bokundu\b|okunmuş|okunan/.test(t.toLowerCase()) && !/okunmad|okunmam/.test(t.toLowerCase())) okunmamis = false;
+  sonuc.push({metin: t, okunmamis: okunmamis});
+});
+return JSON.stringify(sonuc);
+''';
+
+/// Metni verilen satırı açar (silme vb. düğmelere asla basmaz).
+const _satirAcBetigi = r'''
+var hedef = null;
+document.querySelectorAll(secici).forEach(function (r) {
+  if (!hedef && (r.innerText || '').replace(/\s+/g, ' ').trim() === metin) hedef = r;
+});
+if (!hedef) return false;
+hedef.scrollIntoView({block: 'center'});
+var tehlike = /sil|delete|kaldır|arşiv|arsiv|reddet|iade/i;
+var tik = null;
+hedef.querySelectorAll('a, button, [role=button]').forEach(function (e) {
+  var y = ((e.innerText || '') + ' ' + (e.title || '') + ' ' + (e.getAttribute('aria-label') || '')).toLowerCase();
+  if (!tik && !tehlike.test(y) && /görüntüle|goruntule|aç|detay|incele|oku|göster|goster/.test(y)) tik = e;
+});
+if (!tik) {
+  hedef.querySelectorAll('a[href]').forEach(function (e) {
+    var y = (e.innerText || '') + ' ' + (e.title || '');
+    var h = e.getAttribute('href') || '';
+    if (!tik && !tehlike.test(y) && h && h !== '#' && h.indexOf('javascript:void') < 0) tik = e;
+  });
+}
+(tik || hedef.querySelector('td') || hedef).click();
+return true;
+''';
+
+/// Açık tebligattaki üst yazı / indirme düğmelerine basar (sayısını döner).
+const _belgeDugmeleriBetigi = r'''
+var tehlike = /sil|delete|kaldır|arşiv|arsiv|reddet|iade|çıkış|cikis|logout/i;
+var n = 0;
+document.querySelectorAll('button, [role=button], a:not([href]), a[href^="javascript"], a[href="#"]').forEach(function (e) {
+  var y = ((e.innerText || '') + ' ' + (e.title || '') + ' ' + (e.getAttribute('aria-label') || '')).toLowerCase();
+  if (tehlike.test(y) || y.length > 60) return;
+  if (/üst ?yazı|ust ?yazi|indir|download|pdf|evrak|mazbata|ek(ler)?i? ?görüntüle|belge/.test(y)) {
+    try { e.click(); n++; } catch (x) {}
+  }
+});
+return n;
+''';
+
+/// Açık pencereyi kapatır / listeye döner.
+const _kapatBetigi = r'''
+var adaylar = document.querySelectorAll('.modal.show button, .modal button, [role=dialog] button, .mat-dialog-container button, .p-dialog button, button, a');
+for (var i = 0; i < adaylar.length; i++) {
+  var e = adaylar[i];
+  var y = ((e.innerText || '') + ' ' + (e.title || '') + ' ' + (e.getAttribute('aria-label') || '')).trim().toLowerCase();
+  if (y === '×' || y === 'x' || /^(kapat|close|geri|geri dön|listeye dön|vazgeç)$/.test(y)) { e.click(); return true; }
+}
+document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+return false;
+''';
+
+/// Sonraki sayfa düğmesi.
+const _sonrakiSayfaBetigi = r'''
+var adaylar = document.querySelectorAll('a, button, [role=button], li');
+for (var i = 0; i < adaylar.length; i++) {
+  var e = adaylar[i];
+  var y = ((e.innerText || '') + ' ' + (e.title || '') + ' ' + (e.getAttribute('aria-label') || '')).trim().toLowerCase();
+  if (/^(sonraki|ileri|next|›|»|>)$/.test(y) || /next page|sonraki sayfa/.test(y)) {
+    if (e.disabled || /disabled/.test(String(e.getAttribute('class') || '')) || e.getAttribute('aria-disabled') === 'true') return false;
+    e.click();
+    return true;
+  }
+}
+return false;
+''';
+
 /// Liste menüsüne tıklar (bulursa true).
 const _menuBetigi = r'''
 var adaylar = document.querySelectorAll('a, button, [role=menuitem], [role=tab], li, span');
@@ -187,6 +297,8 @@ class _UetsEkraniState extends State<UetsEkrani> {
   WebViewController? _w;
   bool _yukleniyor = true;
   bool _calisiyor = false;
+  bool _iptal = false;
+  String? _ilerleme;
   String? _hata;
   String? _kurulumHatasi;
   TebligatToplayici? _toplayici;
@@ -388,6 +500,221 @@ class _UetsEkraniState extends State<UetsEkrani> {
     return {'metin': metin, 'baglantilar': const []};
   }
 
+  /// "Tebligatları çek": UETS'de seçenek sorar.
+  Future<void> _cekSecimi() async {
+    if (!widget.p.belgeYakala) return _cek();
+    final secim = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text(
+                'Hangi tebligatlar çekilsin?',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                'Uygulama tebligatları sırayla açar, üst yazı ve evrakı '
+                'indirip Tebligatlarım\'a ekler, süreleri atar.',
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.mark_email_unread_outlined),
+              title: const Text('Okunmamış tebligatlar'),
+              onTap: () => Navigator.pop(c, 'okunmamis'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.all_inbox_outlined),
+              title: const Text('Tüm tebligatlar'),
+              subtitle: const Text('Daha önce çekilenler tekrar eklenmez'),
+              onTap: () => Navigator.pop(c, 'tum'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.list_alt),
+              title: const Text('Yalnız listeyi oku'),
+              subtitle: const Text('Tebligatları açmadan tarihleri al'),
+              onTap: () => Navigator.pop(c, 'liste'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (secim == null || !mounted) return;
+    if (secim == 'liste') return _cek();
+    return _topluCek(yalnizOkunmamis: secim == 'okunmamis');
+  }
+
+  Future<void> _bekle(int ms) async {
+    await Future<void>.delayed(Duration(milliseconds: ms));
+    final w = _w;
+    if (w == null) return;
+    for (var i = 0; i < 20; i++) {
+      try {
+        final r = await w.runJavaScriptReturningResult('document.readyState');
+        if ('$r'.contains('complete')) return;
+      } catch (_) {
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
+  Future<List<({String metin, bool okunmamis})>> _satirlar() async {
+    try {
+      final r = await _w!.callAsyncJavaScript(
+        _satirlarBetigi,
+        arguments: {'secici': _satirSecici},
+      );
+      final l = jsonDecode('$r') as List;
+      return [
+        for (final e in l)
+          (metin: '${e['metin']}', okunmamis: e['okunmamis'] == true),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  void _durum(String? m) {
+    if (mounted) setState(() => _ilerleme = m);
+  }
+
+  /// Tebligatları tek tek açıp belgelerini indirir.
+  Future<void> _topluCek({required bool yalnizOkunmamis}) async {
+    final w = _w;
+    final t = _toplayici;
+    if (w == null || t == null || _calisiyor) return;
+    setState(() {
+      _calisiyor = true;
+      _iptal = false;
+      _ilerleme = 'Tebligat listesi aranıyor…';
+    });
+    final baslangic = _yakalanan;
+    var acilan = 0;
+    var bulunan = 0;
+    try {
+      var satirlar = await _satirlar();
+      if (satirlar.isEmpty && widget.p.listeMenusu.isNotEmpty) {
+        try {
+          await w.callAsyncJavaScript(
+            _menuBetigi,
+            arguments: {'kelimeler': widget.p.listeMenusu},
+          );
+        } catch (_) {}
+        await _bekle(3500);
+        satirlar = await _satirlar();
+      }
+      final gorulen = <String>{};
+      for (var sayfa = 0; sayfa < 15 && !_iptal; sayfa++) {
+        if (!mounted) return;
+        final veri = await _oku();
+        if (!mounted) return;
+        t.liste = uetsCozumle('${veri['metin'] ?? ''}', context.depo.dosyalar);
+        final hedef = satirlar
+            .where(
+              (s) =>
+                  !gorulen.contains(s.metin) &&
+                  (!yalnizOkunmamis || s.okunmamis),
+            )
+            .toList();
+        bulunan += hedef.length;
+        final listeAdresi = await w.currentUrl();
+        for (final s in hedef) {
+          if (_iptal || !mounted) break;
+          gorulen.add(s.metin);
+          acilan++;
+          _durum('Tebligat $acilan / $bulunan açılıyor…');
+          t
+            ..yeniGrup()
+            ..aktif = uetsCozumle(s.metin, context.depo.dosyalar).firstOrNull;
+          Object? acildi;
+          try {
+            acildi = await w.callAsyncJavaScript(
+              _satirAcBetigi,
+              arguments: {'metin': s.metin, 'secici': _satirSecici},
+            );
+          } catch (_) {}
+          if (acildi != true) continue;
+          await _bekle(2500);
+          // Bağlantıları indir, üst yazı/indir düğmelerine bas
+          final ic = await _oku();
+          for (final b in (ic['baglantilar'] as List?) ?? const []) {
+            if (b is Map) await _bagIndir('${b['h']}', '${b['t'] ?? ''}');
+          }
+          try {
+            await w.callAsyncJavaScript(_belgeDugmeleriBetigi);
+          } catch (_) {}
+          await Future<void>.delayed(const Duration(seconds: 3));
+          // Listeye dön
+          final simdi = await w.currentUrl();
+          if (simdi != listeAdresi && listeAdresi != null) {
+            if (await w.canGoBack()) await w.goBack();
+            await _bekle(1500);
+            if (await w.currentUrl() != listeAdresi) {
+              await w.loadRequest(Uri.parse(listeAdresi));
+              await _bekle(2500);
+            }
+          } else {
+            try {
+              await w.callAsyncJavaScript(_kapatBetigi);
+            } catch (_) {}
+            await _bekle(1200);
+          }
+        }
+        if (yalnizOkunmamis || _iptal) break;
+        // Tüm tebligatlar: sonraki sayfa
+        Object? ileri;
+        try {
+          ileri = await w.callAsyncJavaScript(_sonrakiSayfaBetigi);
+        } catch (_) {}
+        if (ileri != true) break;
+        _durum('Sonraki sayfa açılıyor…');
+        await _bekle(3000);
+        satirlar = await _satirlar();
+        if (satirlar.every((s) => gorulen.contains(s.metin))) break;
+      }
+      t.aktif = null;
+      if (!mounted) return;
+      final eklenen = _yakalanan - baslangic;
+      final mesaj = acilan == 0
+          ? (yalnizOkunmamis
+                ? 'Okunmamış tebligat bulunamadı. "Tüm tebligatlar"ı deneyin; '
+                      'yine olmazsa böcek simgesiyle sayfa metnini bana gönderin.'
+                : 'Tebligat listesi bulunamadı. Tebligat listesinin açık '
+                      'olduğu sayfada tekrar deneyin.')
+          : '$acilan tebligat açıldı, $eklenen belge Tebligatlarım\'a eklendi.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(mesaj),
+          duration: const Duration(seconds: 8),
+          action: eklenen > 0
+              ? SnackBarAction(label: 'Aç', onPressed: _tebligatlarim)
+              : SnackBarAction(
+                  label: 'Sayfa metni',
+                  onPressed: () async {
+                    final v = await _oku();
+                    if (mounted) metniKopyala(context, '${v['metin']}');
+                  },
+                ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Tebligatlar çekilemedi: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _calisiyor = false;
+          _ilerleme = null;
+        });
+      }
+    }
+  }
+
   Future<void> _cek() async {
     final w = _w;
     if (w == null || _calisiyor) return;
@@ -524,10 +851,23 @@ class _UetsEkraniState extends State<UetsEkrani> {
             ColoredBox(
               color: Colors.black26,
               child: Center(
-                child: TeraziBekleme(
-                  widget.p.belgeYakala
-                      ? 'Tebligatlar ve belgeler çekiliyor…'
-                      : 'Dosyalar okunuyor…',
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TeraziBekleme(
+                      _ilerleme ??
+                          (widget.p.belgeYakala
+                              ? 'Tebligatlar ve belgeler çekiliyor…'
+                              : 'Dosyalar okunuyor…'),
+                    ),
+                    if (_ilerleme != null) ...[
+                      const SizedBox(height: 12),
+                      FilledButton.tonal(
+                        onPressed: () => setState(() => _iptal = true),
+                        child: const Text('Durdur'),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
@@ -536,7 +876,7 @@ class _UetsEkraniState extends State<UetsEkrani> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _calisiyor ? null : _cek,
+        onPressed: _calisiyor ? null : _cekSecimi,
         icon: const Icon(Icons.download_done),
         label: Text(widget.p.okuEtiketi),
       ),
