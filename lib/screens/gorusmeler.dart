@@ -366,7 +366,10 @@ class GorusmeDetay extends StatelessWidget {
               await Clipboard.setData(ClipboardData(text: metin(depo, g)));
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Görüşme metni kopyalandı.')),
+                  const SnackBar(
+                    persist: false,
+                    content: Text('Görüşme metni kopyalandı.'),
+                  ),
                 );
               }
             },

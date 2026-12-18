@@ -10,7 +10,8 @@ import 'formlar.dart';
 import 'zabit_sonuc.dart';
 
 void _mesaj(BuildContext context, String m) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(persist: false, content: Text(m)));
 
 String boyutMetni(int b) {
   if (b <= 0) return '';

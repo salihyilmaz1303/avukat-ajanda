@@ -120,6 +120,7 @@ class _DosyaFormuState extends State<DosyaFormu> {
     if (cakisan) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
+          persist: false,
           content: Text('Bu mahkemede aynı esas numaralı bir dosya zaten var.'),
         ),
       );

@@ -19,7 +19,8 @@ class AyarlarEkrani extends StatelessWidget {
   const AyarlarEkrani({super.key});
 
   void _mesaj(BuildContext context, String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(persist: false, content: Text(m)));
 
   Future<void> _yedekAl(BuildContext context) async {
     final depo = context.depo;
@@ -239,6 +240,7 @@ class _BildirimAyariState extends State<_BildirimAyari> {
             if (!ok && context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
+                  persist: false,
                   content: Text(
                     'Bildirim gönderilemedi. Bildirim izni verilmiş mi?',
                   ),
@@ -279,7 +281,10 @@ class _GuncellemeAyariState extends State<_GuncellemeAyari> {
       if (!mounted) return;
       if (s == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('En güncel sürümü kullanıyorsunuz.')),
+          const SnackBar(
+            persist: false,
+            content: Text('En güncel sürümü kullanıyorsunuz.'),
+          ),
         );
       } else {
         await Guncelleme.sor(context, s);
@@ -288,6 +293,7 @@ class _GuncellemeAyariState extends State<_GuncellemeAyari> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
+            persist: false,
             content: Text(
               'Güncelleme sunucusuna ulaşılamadı. İnternet bağlantınızı kontrol edin.',
             ),

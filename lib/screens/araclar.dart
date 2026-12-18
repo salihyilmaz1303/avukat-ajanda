@@ -148,7 +148,10 @@ Future<void> takvimeAktar(BuildContext context) async {
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Takvim dosyası kaydedilemedi: $e')),
+        SnackBar(
+          persist: false,
+          content: Text('Takvim dosyası kaydedilemedi: $e'),
+        ),
       );
     }
   }
@@ -279,7 +282,8 @@ AramaSonucu _belgeSonucu(Depo depo, Belge b, String nerede) => AramaSonucu(
   (c) async {
     final h = await BelgeDeposu.ac(b.dosyaAdi);
     if (h != null && c.mounted) {
-      ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(h)));
+      ScaffoldMessenger.of(c)
+          .showSnackBar(SnackBar(persist: false, content: Text(h)));
     }
   },
 );

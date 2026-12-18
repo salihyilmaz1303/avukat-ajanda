@@ -123,8 +123,9 @@ class _GrupKarti extends StatelessWidget {
                 onTap: () async {
                   final h = await BelgeDeposu.ac(b.dosyaAdi);
                   if (h != null && context.mounted) {
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(h)));
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(persist: false, content: Text(h)));
                   }
                 },
               ),

@@ -145,6 +145,7 @@ class Guncelleme {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            persist: false,
             content: Text(
               '${s.surumAdi} atlandı. Ayarlar > Güncellemeleri denetle ile istediğiniz zaman kurabilirsiniz.',
             ),
@@ -220,7 +221,10 @@ class Guncelleme {
     if (hata != null || dosya == null) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Güncelleme indirilemedi: $hata')),
+          SnackBar(
+            persist: false,
+            content: Text('Güncelleme indirilemedi: $hata'),
+          ),
         );
       }
       return;
@@ -232,7 +236,10 @@ class Guncelleme {
       );
       if (r.type != ResultType.done && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Kurulum başlatılamadı: ${r.message}')),
+          SnackBar(
+            persist: false,
+            content: Text('Kurulum başlatılamadı: ${r.message}'),
+          ),
         );
       }
     } else if (windows) {

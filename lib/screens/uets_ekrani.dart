@@ -587,6 +587,7 @@ class _UetsEkraniState extends State<UetsEkrani> {
     setState(() => _yakalanan++);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        persist: false,
         content: Text(
           '${b.tur} kaydedildi'
           '${b.dosyaId.isEmpty ? '' : ' (${context.depo.dosyaBasligi(b.dosyaId)})'}.',
@@ -752,7 +753,8 @@ class _UetsEkraniState extends State<UetsEkrani> {
     final n = _yakalanan - once;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        duration: const Duration(seconds: 10),
+        persist: false,
+        duration: const Duration(seconds: 5),
         content: Text(
           hata != null
               ? 'İşlem yarıda kaldı: $hata'
@@ -1264,8 +1266,9 @@ class _UetsEkraniState extends State<UetsEkrani> {
           : '$acilan tebligat açıldı, $eklenen belge Tebligatlarım\'a eklendi.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: Text(mesaj),
-          duration: const Duration(seconds: 8),
+          duration: const Duration(seconds: 5),
           action: eklenen > 0
               ? SnackBarAction(label: 'Aç', onPressed: _tebligatlarim)
               : SnackBarAction(
@@ -1279,9 +1282,9 @@ class _UetsEkraniState extends State<UetsEkrani> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Tebligatlar çekilemedi: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(persist: false, content: Text('Tebligatlar çekilemedi: $e')),
+        );
       }
     } finally {
       if (mounted) {
@@ -1332,8 +1335,9 @@ class _UetsEkraniState extends State<UetsEkrani> {
       if (mounted) await widget.p.isle(context, metin);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Sayfa okunamadı: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(persist: false, content: Text('Sayfa okunamadı: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _calisiyor = false);
@@ -1345,7 +1349,10 @@ class _UetsEkraniState extends State<UetsEkrani> {
     if (u == null || !mounted) return;
     widget.p.adresKaydet(u);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${widget.p.ad} artık bu adresten açılacak: $u')),
+      SnackBar(
+        persist: false,
+        content: Text('${widget.p.ad} artık bu adresten açılacak: $u'),
+      ),
     );
   }
 
@@ -1811,6 +1818,7 @@ Future<void> metniKopyala(BuildContext context, String metin) async {
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
+        persist: false,
         content: Text(
           'Sayfa metni kopyalandı; bana yapıştırıp gönderebilirsiniz.',
         ),

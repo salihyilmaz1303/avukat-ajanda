@@ -150,6 +150,7 @@ return JSON.stringify({durum: y.status, metin: await y.text(), url: y.url});
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: Text(
             'Sitedeki arama sonuçları alındı (${r.kararlar.length}).',
           ),
@@ -385,6 +386,7 @@ return JSON.stringify({durum: y.status, metin: await y.text(), url: y.url});
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
+                                  persist: false,
                                   content: Text(
                                     'Hata ayrıntısı kopyalandı; bana '
                                     'yapıştırıp gönderebilirsiniz.',
@@ -526,6 +528,7 @@ class _EmsalKararEkraniState extends State<EmsalKararEkrani> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          persist: false,
           content: Text(
             'Karar ${depo.dosyaBasligi(secili)} dosyasının Belgeler '
             'sekmesine kaydedildi.',
@@ -552,7 +555,10 @@ class _EmsalKararEkraniState extends State<EmsalKararEkrani> {
                 );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Karar metni kopyalandı.')),
+                    const SnackBar(
+                      persist: false,
+                      content: Text('Karar metni kopyalandı.'),
+                    ),
                   );
                 }
               },

@@ -352,7 +352,10 @@ class ZabitSonucSayfasi extends StatelessWidget {
     depo.isKaydet(yeni);
     kayit.eklenenIsler.add((m, yeni));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Takip için takvime eklendi.')),
+      const SnackBar(
+        persist: false,
+        content: Text('Takip için takvime eklendi.'),
+      ),
     );
   }
 }

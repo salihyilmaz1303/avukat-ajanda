@@ -1,3 +1,4 @@
+- Alttaki bildirimler (ör. "Tebligat kaydedildi / Tebligatlarım") artık birkaç saniye sonra kendiliğinden kaybolur
 - Emsal karar arama artık çalışıyor: Yargıtay, Danıştay ve UYAP Emsal siteleri yeni arama servisine geçmişti, uygulama artık doğrudan bu yeni servisleri kullanıyor. Sonuçlarda daire, esas/karar no, tarih ve kısa özet görünür; kararı açıp dosyaya kaydedebilirsiniz. Yargıtay sonuçları sitedekiyle aynı sırada gelir
 - Emsal karar arama yeniden düzeltildi: uygulama aramayı sitenin kendi arama kutusuyla yapıp sonucu oradan alıyor (sitenin adres ve istek biçimi değişse de çalışır). Sitede kendiniz arama yaparsanız sonuçlar da listeye gelir. Hata olursa "Hata ayrıntısını kopyala" düğmesi çıkar
 - Emsal karar arama düzeltildi: arama artık sitenin kendi sayfası üzerinden (uygulama içi tarayıcıda) yapılıyor. Site doğrulama isterse sayfa açılır; bir kez doğrulayıp "Doğrulamayı geçtim, ara"ya basın

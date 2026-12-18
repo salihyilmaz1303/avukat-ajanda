@@ -30,15 +30,16 @@ class _OtoYedeklerEkraniState extends State<OtoYedeklerEkrani> {
       await OtoYedek.al(depo, 'geri-yukleme-oncesi');
       depo.jsondanYukle(metin);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Yedek geri yüklendi.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(persist: false, content: Text('Yedek geri yüklendi.')),
+        );
         setState(() => _liste = OtoYedek.liste());
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Geri yüklenemedi: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(persist: false, content: Text('Geri yüklenemedi: $e')),
+        );
       }
     }
   }

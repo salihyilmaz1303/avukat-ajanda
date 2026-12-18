@@ -12,8 +12,9 @@ Future<void> _ac(BuildContext context, Uri uri) async {
     await launchUrl(uri);
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Bu cihazda açılamadı.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(persist: false, content: Text('Bu cihazda açılamadı.')),
+      );
     }
   }
 }
