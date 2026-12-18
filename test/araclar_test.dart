@@ -60,49 +60,120 @@ void main() {
     );
   });
 
-  test('emsal arama cevabı çözülür', () async {
+  test('Yargıtay yeni servis: arama ve karar metni', () async {
     final c = MockClient((r) async {
-      if (r.url.path.endsWith('aramalist')) {
-        final g = jsonDecode(r.body) as Map;
-        expect((g["data"] as Map)["arananKelime"], "+kira");
-        return http.Response(
-          jsonEncode({
-            'data': {
-              'data': [
-                {
-                  'id': '123',
-                  'daire': '3. Hukuk Dairesi',
-                  'esasNo': '2024/1',
-                  'kararNo': '2024/2',
-                  'kararTarihi': '01.02.2024',
-                },
-              ],
-              'recordsFiltered': 1,
-            },
-          }),
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      }
-      if (r.url.path.endsWith('getDokuman')) {
+      expect(r.url.host, 'karararama-services.yargitay.gov.tr');
+      if (r.url.path == '/api/kararlar') {
+        expect(r.url.queryParameters['page'], '0');
+        expect(r.url.queryParameters['searchText'], '+delil +karartma');
         return http.Response.bytes(
           utf8.encode(
-            jsonEncode({'data': '<p>Kira tespit davası ${'x' * 50}</p>'}),
+            jsonEncode({
+              'content': [
+                {
+                  'id': '839e50e5-fd65-4d3b-83b7-3dc1962b5c5b',
+                  'dosyaYil': 2025,
+                  'dosyaSira': 3457,
+                  'kararYil': 2025,
+                  'kararSira': 8481,
+                  'kararTarihi': '2025-05-07',
+                  'daireAdi': '4. Ceza Dairesi',
+                  'snippet': 'delilleri <em>karartma</em> ihtimali',
+                },
+              ],
+              'totalElements': 779565,
+              'number': 0,
+            }),
           ),
           200,
         );
       }
-      return http.Response(
-        '',
+      expect(
+        r.url.path,
+        '/api/kararlar/karar/839e50e5-fd65-4d3b-83b7-3dc1962b5c5b',
+      );
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'id': '839e50e5-fd65-4d3b-83b7-3dc1962b5c5b',
+            'kvtcontent':
+                '<html><body><b>4. Ceza Dairesi</b><br>Delil karartma ${'x' * 50}</body></html>',
+          }),
+        ),
         200,
-        headers: {'set-cookie': 'JSESSIONID=abc; Path=/'},
       );
     });
     final ist = EmsalIstemci(istemci: c);
-    final s = await ist.ara(emsalKaynaklari.first, '+kira');
-    expect(s.toplam, 1);
-    expect(s.kararlar.single.baslik, contains('3. Hukuk Dairesi'));
-    expect(await ist.metin(s.kararlar.single), startsWith('Kira tespit'));
+    final s = await ist.ara(emsalKaynaklari.first, '+delil +karartma');
+    expect(s.toplam, 779565);
+    final k = s.kararlar.single;
+    expect(
+      k.baslik,
+      'Yargıtay 4. Ceza Dairesi · E. 2025/3457 K. 2025/8481 · 07.05.2025',
+    );
+    expect(k.ozet, 'delilleri karartma ihtimali');
+    expect(await ist.metin(k), contains('Delil karartma'));
+  });
+
+  test('Danıştay / UYAP Emsal (bedesten): arama ve karar metni', () async {
+    final c = MockClient((r) async {
+      expect(r.url.host, 'bedesten.adalet.gov.tr');
+      expect(r.headers['AdaletCurrentPath'], '/');
+      final g = jsonDecode(r.body) as Map;
+      if (r.url.path.endsWith('getEmsalKarar')) {
+        final d = g['data'] as Map;
+        expect(d['itemTypeList'], ['DANISTAYKARAR']);
+        expect(d['andKelimeler'], ['tazminat', 'idari']);
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'data': {
+                'emsalKararList': [
+                  {
+                    'documentId': '17540000',
+                    'birimAdi': '6. Daire',
+                    'esasNo': '1981/2740',
+                    'kararNo': '1984/1712',
+                    'kararTarihiStr': '06.04.1984',
+                  },
+                ],
+                'total': 35106,
+              },
+            }),
+          ),
+          200,
+        );
+      }
+      expect(r.url.path, '/emsal-karar/getDocContent');
+      expect((g['data'] as Map)['documentId'], '17540000');
+      final html =
+          '<html><body><p>6. Daire 1981/2740 E. tazminat ${'y' * 50}</p></body></html>';
+      return http.Response(
+        jsonEncode({
+          'data': {
+            'content': base64.encode(utf8.encode(html)),
+            'mimeType': 'text/html',
+          },
+        }),
+        200,
+      );
+    });
+    final ist = EmsalIstemci(istemci: c);
+    final s = await ist.ara(emsalKaynaklari[2], '+tazminat +idari');
+    expect(s.toplam, 35106);
+    expect(s.kararlar.single.baslik, contains('Danıştay 6. Daire'));
+    expect(
+      await ist.metin(s.kararlar.single),
+      startsWith('6. Daire 1981/2740'),
+    );
+    // UYAP Emsal: istinaf/yerel hukuk türleri, "herhangi biri"
+    final (_, govde) = EmsalIstemci.aramaIstegi(
+      emsalKaynaklari[1],
+      'kira tespiti',
+    );
+    final d = (jsonDecode(govde!) as Map)['data'] as Map;
+    expect(d['itemTypeList'], contains('ISTINAFHUKUK'));
+    expect(d['orKelimeler'], ['kira', 'tespiti']);
   });
 
   test('saatli tarihler', () {

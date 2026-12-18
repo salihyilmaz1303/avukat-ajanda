@@ -5,37 +5,52 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+/// Sitenin kullandığı arama servisi.
+enum EmsalApi {
+  /// karararama.yargitay.gov.tr (2026 yeni arayüz): GET /api/kararlar
+  yargitay,
+
+  /// bedesten.adalet.gov.tr/emsal-karar (Danıştay ve UYAP Emsal sayfaları)
+  bedesten,
+}
+
 class EmsalKaynak {
   final String ad;
   final String adres;
   final String onEk;
-  final bool kelimeDizisi; // Danıştay: andKelimeler
-  final bool aramaAdimi;
-  final String belgeEki;
+  final EmsalApi api;
+
+  /// bedesten: aranacak karar türleri (boşsa sitenin varsayılanı).
+  final List<String> turler;
   const EmsalKaynak(
     this.ad,
     this.adres, {
     this.onEk = '',
-    this.kelimeDizisi = false,
-    this.aramaAdimi = true,
-    this.belgeEki = '',
+    this.api = EmsalApi.bedesten,
+    this.turler = const [],
   });
 }
+
+const yargitayServisi = 'https://karararama-services.yargitay.gov.tr/api';
+const bedestenServisi = 'https://bedesten.adalet.gov.tr/emsal-karar';
 
 const emsalKaynaklari = [
   EmsalKaynak(
     'Yargıtay',
     'https://karararama.yargitay.gov.tr',
     onEk: 'Yargıtay ',
+    api: EmsalApi.yargitay,
   ),
-  EmsalKaynak('UYAP Emsal (BAM, ilk derece)', 'https://emsal.uyap.gov.tr'),
+  EmsalKaynak(
+    'UYAP Emsal (BAM, ilk derece)',
+    'https://emsal.uyap.gov.tr',
+    turler: ['ISTINAFHUKUK', 'YERELHUKUK', 'KYB', 'UYUSMAZLIK'],
+  ),
   EmsalKaynak(
     'Danıştay',
     'https://karararama.danistay.gov.tr',
     onEk: 'Danıştay ',
-    kelimeDizisi: true,
-    aramaAdimi: false,
-    belgeEki: '&arananKelime=karar',
+    turler: ['DANISTAYKARAR'],
   ),
 ];
 
@@ -46,6 +61,7 @@ class EmsalKarar {
   final String esasNo;
   final String kararNo;
   final String kararTarihi;
+  final String ozet;
   EmsalKarar({
     required this.kaynak,
     required this.id,
@@ -53,6 +69,7 @@ class EmsalKarar {
     required this.esasNo,
     required this.kararNo,
     required this.kararTarihi,
+    this.ozet = '',
   });
   String get baslik =>
       '${kaynak.onEk}$daire · E. $esasNo K. $kararNo · $kararTarihi';
@@ -89,11 +106,12 @@ String emsalSorgusu(String q, {required bool hepsi}) {
 }
 
 /// Sitenin kendi sayfası içinden istek (uygulama içi tarayıcı):
-/// (yol, JSON gövde ya da GET için null) → (durum kodu, metin).
+/// (tam adres, JSON gövde ya da GET için null, başlıklar) → (durum, metin).
 typedef SayfaIstegi = Future<(int, String)> Function(
   EmsalKaynak k,
-  String yol,
+  String adres,
   String? govde,
+  Map<String, String> basliklar,
 );
 
 /// Site güvenlik doğrulaması istiyor (kullanıcı tarayıcıda geçmeli).
@@ -104,9 +122,18 @@ class DogrulamaGerekli implements Exception {
   String toString() =>
       '${kaynak.ad} arama sonucu alınamadı. Üstte açılan sitede doğrulama '
       'varsa tamamlayıp tekrar arayın. Site normal görünüyorsa aynı kelimeyi '
-      'sitede bir kez kendiniz aratın; uygulama sitenin arama biçimini öğrenir '
-      've sonraki aramaları kendisi yapar.';
+      'sitede kendiniz aratın; sitedeki sonuçlar listeye gelir.';
 }
+
+/// "2025-05-07" → "07.05.2025".
+String _tarih(Object? t) {
+  final s = '${t ?? ''}';
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(s);
+  return m == null ? s : '${m.group(3)}.${m.group(2)}.${m.group(1)}';
+}
+
+String _no(Object? yil, Object? sira) =>
+    yil == null || sira == null ? '' : '$yil/$sira';
 
 class EmsalIstemci {
   final http.Client _c;
@@ -114,15 +141,34 @@ class EmsalIstemci {
   EmsalIstemci({http.Client? istemci, this.sayfa})
     : _c = istemci ?? http.Client();
 
-  Future<(int, String)> _istek(EmsalKaynak k, String yol, String? govde) async {
+  static Map<String, String> basliklar(EmsalKaynak k, {bool govdeli = false}) =>
+      {
+        'Accept': 'application/json, text/plain, */*',
+        if (govdeli) 'Content-Type': 'application/json',
+        if (k.api == EmsalApi.bedesten) 'AdaletCurrentPath': '/',
+      };
+
+  Future<(int, String)> _istek(
+    EmsalKaynak k,
+    String adres,
+    String? govde,
+  ) async {
+    final h = basliklar(k, govdeli: govde != null);
     final s = sayfa;
-    if (s != null) return s(k, yol, govde);
-    await _oturum(k);
-    final u = Uri.parse('${k.adres}$yol');
+    if (s != null) return s(k, adres, govde, h);
+    final u = Uri.parse(adres);
+    final tam = {
+      ...h,
+      'Origin': k.adres,
+      'Referer': '${k.adres}/',
+      'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+    };
     final r = govde == null
-        ? await _c.get(u, headers: _h(k)).timeout(const Duration(seconds: 30))
+        ? await _c.get(u, headers: tam).timeout(const Duration(seconds: 30))
         : await _c
-              .post(u, headers: _h(k), body: govde)
+              .post(u, headers: tam, body: govde)
               .timeout(const Duration(seconds: 30));
     return (r.statusCode, utf8.decode(r.bodyBytes, allowMalformed: true));
   }
@@ -139,127 +185,163 @@ class EmsalIstemci {
     throw DogrulamaGerekli(k);
   }
 
-  final _cerezler = <String, String>{};
-
-  static const _basliklar = {
-    'Accept': 'application/json, text/plain, */*',
-    'Content-Type': 'application/json; charset=UTF-8',
-    'X-Requested-With': 'XMLHttpRequest',
-    'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-        '(KHTML, like Gecko) Chrome/131.0 Safari/537.36',
-  };
-
-  Future<void> _oturum(EmsalKaynak k) async {
-    if (_cerezler.containsKey(k.adres)) return;
-    final r = await _c
-        .get(Uri.parse('${k.adres}/'), headers: {'Accept': 'text/html'})
-        .timeout(const Duration(seconds: 20));
-    final sc = r.headers['set-cookie'] ?? '';
-    final ciftler = RegExp(r'(?:^|,\s*)([A-Za-z0-9_\-\.]+)=([^;,]*)')
-        .allMatches(sc)
-        .where((m) {
-          final ad = m.group(1)!.toLowerCase();
-          return !const {
-            'path',
-            'domain',
-            'expires',
-            'max-age',
-            'samesite',
-          }.contains(ad);
-        })
-        .map((m) => '${m.group(1)}=${m.group(2)}');
-    _cerezler[k.adres] = ciftler.join('; ');
-  }
-
-  Map<String, String> _h(EmsalKaynak k) => {
-    ..._basliklar,
-    'Origin': k.adres,
-    'Referer': '${k.adres}/',
-    if ((_cerezler[k.adres] ?? '').isNotEmpty) 'Cookie': _cerezler[k.adres]!,
-  };
-
-  /// Sayfa [sayfa] (1'den) için 10 sonuç.
-  Future<EmsalSonuc> ara(EmsalKaynak k, String sorgu, {int sayfa = 1}) async {
-    const boyut = 10;
-    final govde = k.kelimeDizisi
-        ? {
-            'data': {
-              'andKelimeler': emsalKelimeleri(sorgu),
-              'orKelimeler': <String>[],
-              'notAndKelimeler': <String>[],
-              'notOrKelimeler': <String>[],
-              'pageSize': boyut * sayfa,
-              'pageNumber': sayfa,
-            },
-          }
-        : {
-            'data': {
-              'aranan': sorgu,
-              'arananKelime': sorgu,
-              'pageSize': boyut * sayfa,
-              'pageNumber': sayfa,
-            },
-          };
-    final j = _json(k, await _istek(k, '/aramalist', jsonEncode(govde)));
-    return listeCoz(k, j, sayfa: sayfa);
-  }
-
-  /// Arama cevabını çözer. Site yalnız istenen sayfayı döndürdüyse hepsi alınır.
-  static EmsalSonuc listeCoz(
+  /// Arama isteğinin adresi ve gövdesi. [sayfa] 1'den başlar, 10 sonuç.
+  static (String, String?) aramaIstegi(
     EmsalKaynak k,
-    Map<String, dynamic> j, {
+    String sorgu, {
     int sayfa = 1,
   }) {
-    const boyut = 10;
-    final ham = j['data'];
-    final d = ham is Map ? ham : const {};
-    final satirlar = ham is List ? ham : ((d['data'] as List?) ?? const []);
-    final toplam =
-        (d['recordsFiltered'] as num?)?.toInt() ??
-        (d['recordsTotal'] as num?)?.toInt() ??
-        (ham is List ? ham.length : null);
-    final bas = satirlar.length <= boyut ? 0 : (sayfa - 1) * boyut;
-    final son = satirlar.length <= boyut ? satirlar.length : bas + boyut;
-    final l = <EmsalKarar>[];
-    for (var i = bas; i < satirlar.length && i < son; i++) {
-      final s = satirlar[i];
-      if (s is! Map) continue;
-      l.add(
-        EmsalKarar(
-          kaynak: k,
-          id: '${s['id']}',
-          daire: '${s['daire'] ?? s['birimAdi'] ?? ''}',
-          esasNo: '${s['esasNo'] ?? ''}',
-          kararNo: '${s['kararNo'] ?? ''}',
-          kararTarihi: '${s['kararTarihi'] ?? ''}',
-        ),
+    if (k.api == EmsalApi.yargitay) {
+      final q = Uri.encodeQueryComponent(sorgu.trim());
+      return (
+        '$yargitayServisi/kararlar?page=${sayfa - 1}&size=10&searchText=$q',
+        null,
       );
     }
-    return EmsalSonuc(l, toplam);
+    final hepsi = RegExp(r'(^|\s)\+').hasMatch(sorgu);
+    final kelimeler = emsalKelimeleri(sorgu);
+    final degil = RegExp(r'(?:^|\s)-(\S+)')
+        .allMatches(sorgu)
+        .map((m) => m.group(1)!)
+        .toList();
+    return (
+      '$bedestenServisi/getEmsalKarar',
+      jsonEncode({
+        'data': {
+          if (k.turler.isNotEmpty) 'itemTypeList': k.turler,
+          'andKelimeler': hepsi || kelimeler.length < 2
+              ? kelimeler
+              : <String>[],
+          'orKelimeler': hepsi || kelimeler.length < 2 ? <String>[] : kelimeler,
+          'notKelimeler': degil,
+          'sortDirection': 'DESC',
+          'sortFieldKod': 0,
+          'pageNumber': sayfa,
+          'pageSize': 10,
+        },
+      }),
+    );
+  }
+
+  Future<EmsalSonuc> ara(EmsalKaynak k, String sorgu, {int sayfa = 1}) async {
+    final (adres, govde) = aramaIstegi(k, sorgu, sayfa: sayfa);
+    final j = _json(k, await _istek(k, adres, govde));
+    final s = listeCoz(k, j);
+    if (s == null) {
+      throw EmsalHatasi(
+        '${k.ad} cevabı tanınmadı: '
+        '${jsonEncode(j).substring(0, 200.clamp(0, jsonEncode(j).length))}',
+      );
+    }
+    return s;
+  }
+
+  /// Arama cevabını çözer (Yargıtay yeni servis, bedesten ve eski biçim).
+  /// Tanınmazsa null.
+  static EmsalSonuc? listeCoz(EmsalKaynak k, Map<String, dynamic> j) {
+    // Yargıtay: {content:[...], totalElements}
+    final icerik = j['content'];
+    if (icerik is List) {
+      return EmsalSonuc([
+        for (final s in icerik.whereType<Map>())
+          EmsalKarar(
+            kaynak: k,
+            id: '${s['id']}',
+            daire: '${s['daireAdi'] ?? s['mahkemeAdi'] ?? ''}',
+            esasNo: _no(s['dosyaYil'], s['dosyaSira']),
+            kararNo: _no(s['kararYil'], s['kararSira']),
+            kararTarihi: _tarih(s['kararTarihi']),
+            ozet: htmlMetin('${s['snippet'] ?? ''}'),
+          ),
+      ], (j['totalElements'] as num?)?.toInt());
+    }
+    final d = j['data'];
+    // bedesten: {data:{emsalKararList:[...], total}}
+    if (d is Map && d['emsalKararList'] is List) {
+      return EmsalSonuc([
+        for (final s in (d['emsalKararList'] as List).whereType<Map>())
+          EmsalKarar(
+            kaynak: k,
+            id: '${s['documentId']}',
+            daire:
+                '${s['birimAdi'] ?? (s['itemType'] as Map?)?['description'] ?? ''}',
+            esasNo: '${s['esasNo'] ?? _no(s['esasNoYil'], s['esasNoSira'])}',
+            kararNo:
+                '${s['kararNo'] ?? _no(s['kararNoYil'], s['kararNoSira'])}',
+            kararTarihi: '${s['kararTarihiStr'] ?? _tarih(s['kararTarihi'])}',
+          ),
+      ], (d['total'] as num?)?.toInt());
+    }
+    // Eski biçim: {data:{data:[...], recordsFiltered}}
+    final satirlar = d is List ? d : (d is Map ? d['data'] : null);
+    if (satirlar is List) {
+      return EmsalSonuc([
+        for (final s in satirlar.whereType<Map>())
+          EmsalKarar(
+            kaynak: k,
+            id: '${s['id']}',
+            daire: '${s['daire'] ?? s['birimAdi'] ?? ''}',
+            esasNo: '${s['esasNo'] ?? ''}',
+            kararNo: '${s['kararNo'] ?? ''}',
+            kararTarihi: '${s['kararTarihi'] ?? ''}',
+          ),
+      ], d is Map ? (d['recordsFiltered'] as num?)?.toInt() : satirlar.length);
+    }
+    return null;
   }
 
   Future<String> metin(EmsalKarar k) async {
-    if (!RegExp(r'^\d{1,20}$').hasMatch(k.id)) {
+    if (!RegExp(r'^[A-Za-z0-9\-]{1,64}$').hasMatch(k.id)) {
       throw EmsalHatasi('Geçersiz karar kimliği.');
     }
-    final (kod, govde) = await _istek(
-      k.kaynak,
-      '/getDokuman?id=${k.id}${k.kaynak.belgeEki}',
-      null,
-    );
-    if (kod == 403 || kod == 405 || kod == 429) {
-      throw DogrulamaGerekli(k.kaynak);
-    }
-    if (kod != 200) throw EmsalHatasi('Karar alınamadı ($kod).');
-    var ham = govde;
-    try {
-      final j = jsonDecode(ham);
-      if (j is Map && j['data'] is String) ham = j['data'] as String;
-    } catch (_) {}
-    final t = htmlMetin(ham);
+    final r = k.kaynak.api == EmsalApi.yargitay
+        ? await _istek(
+            k.kaynak,
+            '$yargitayServisi/kararlar/karar/${k.id}',
+            null,
+          )
+        : await _istek(
+            k.kaynak,
+            '$bedestenServisi/getDocContent',
+            jsonEncode({
+              'data': {'documentId': k.id},
+            }),
+          );
+    final j = _json(k.kaynak, r);
+    final t = htmlMetin(belgeHtml(j));
     if (t.trim().length < 40) throw EmsalHatasi('Karar metni boş geldi.');
     return t;
+  }
+
+  /// Karar cevabından HTML'i çıkarır.
+  static String belgeHtml(Map<String, dynamic> j) {
+    if (j['kvtcontent'] is String) return j['kvtcontent'] as String;
+    final d = j['data'];
+    if (d is String) return d;
+    if (d is Map && d['content'] is String) {
+      final c = d['content'] as String;
+      try {
+        final b = base64.decode(c.replaceAll(RegExp(r'\s'), ''));
+        if (b.length > 4 && String.fromCharCodes(b.take(4)) == '%PDF') {
+          throw EmsalHatasi(
+            'Bu karar sitede PDF olarak duruyor; "Siteyi göster" ile açın.',
+          );
+        }
+        return utf8.decode(b, allowMalformed: true);
+      } on FormatException {
+        return c;
+      }
+    }
+    // En uzun metin alanı
+    var en = '';
+    void gez(Object? o) {
+      if (o is String && o.length > en.length) en = o;
+      if (o is Map) o.values.forEach(gez);
+      if (o is List) o.forEach(gez);
+    }
+
+    gez(j);
+    return en;
   }
 }
 
