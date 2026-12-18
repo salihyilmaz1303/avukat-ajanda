@@ -102,8 +102,10 @@ class DogrulamaGerekli implements Exception {
   DogrulamaGerekli(this.kaynak);
   @override
   String toString() =>
-      '${kaynak.ad} sitesi güvenlik doğrulaması istiyor. Açılan sayfada '
-      'doğrulamayı tamamlayın, sonra tekrar arayın.';
+      '${kaynak.ad} arama sonucu alınamadı. Üstte açılan sitede doğrulama '
+      'varsa tamamlayıp tekrar arayın. Site normal görünüyorsa aynı kelimeyi '
+      'sitede bir kez kendiniz aratın; uygulama sitenin arama biçimini öğrenir '
+      've sonraki aramaları kendisi yapar.';
 }
 
 class EmsalIstemci {
@@ -200,18 +202,34 @@ class EmsalIstemci {
             },
           };
     final j = _json(k, await _istek(k, '/aramalist', jsonEncode(govde)));
-    final d = (j['data'] as Map?) ?? const {};
-    final satirlar = (d['data'] as List?) ?? const [];
-    final toplam = (d['recordsFiltered'] as num?)?.toInt();
-    final bas = (sayfa - 1) * boyut;
+    return listeCoz(k, j, sayfa: sayfa);
+  }
+
+  /// Arama cevabını çözer. Site yalnız istenen sayfayı döndürdüyse hepsi alınır.
+  static EmsalSonuc listeCoz(
+    EmsalKaynak k,
+    Map<String, dynamic> j, {
+    int sayfa = 1,
+  }) {
+    const boyut = 10;
+    final ham = j['data'];
+    final d = ham is Map ? ham : const {};
+    final satirlar = ham is List ? ham : ((d['data'] as List?) ?? const []);
+    final toplam =
+        (d['recordsFiltered'] as num?)?.toInt() ??
+        (d['recordsTotal'] as num?)?.toInt() ??
+        (ham is List ? ham.length : null);
+    final bas = satirlar.length <= boyut ? 0 : (sayfa - 1) * boyut;
+    final son = satirlar.length <= boyut ? satirlar.length : bas + boyut;
     final l = <EmsalKarar>[];
-    for (var i = bas; i < satirlar.length && i < bas + boyut; i++) {
-      final s = satirlar[i] as Map;
+    for (var i = bas; i < satirlar.length && i < son; i++) {
+      final s = satirlar[i];
+      if (s is! Map) continue;
       l.add(
         EmsalKarar(
           kaynak: k,
           id: '${s['id']}',
-          daire: '${s['daire'] ?? ''}',
+          daire: '${s['daire'] ?? s['birimAdi'] ?? ''}',
           esasNo: '${s['esasNo'] ?? ''}',
           kararNo: '${s['kararNo'] ?? ''}',
           kararTarihi: '${s['kararTarihi'] ?? ''}',
