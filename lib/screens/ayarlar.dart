@@ -80,10 +80,8 @@ class AyarlarEkrani extends StatelessWidget {
                 context,
               ).push(MaterialPageRoute(builder: (_) => const KisilerEkrani())),
             ),
-          if (!playSurumu) ...[
-            const BolumBasligi('Güncelleme'),
-            const _GuncellemeAyari(),
-          ],
+          const BolumBasligi('Güncelleme'),
+          const _GuncellemeAyari(),
           const BolumBasligi('Bildirimler'),
           const _BildirimAyari(),
           const BolumBasligi('Görünüm'),
@@ -310,6 +308,13 @@ class _GuncellemeAyariState extends State<_GuncellemeAyari> {
 
   @override
   Widget build(BuildContext context) {
+    if (playSurumu) {
+      return ListTile(
+        leading: const Icon(Icons.system_update_outlined),
+        title: const Text('Güncellemeler Google Play\'den gelir'),
+        subtitle: surum.isEmpty ? null : Text('Kurulu sürüm: $surum'),
+      );
+    }
     return ListTile(
       leading: const Icon(Icons.system_update_outlined),
       title: const Text('Güncellemeleri denetle'),
