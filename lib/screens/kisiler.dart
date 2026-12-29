@@ -213,7 +213,7 @@ class KisiDetay extends StatelessWidget {
             k.baroSicil.isEmpty ? '' : 'Baro sicil: ${k.baroSicil}',
           ),
           satir(Icons.notes, k.not),
-          if (depo.muvekkilHesaplari(k.id).isNotEmpty) ...[
+          if (depo.tamYetki && depo.muvekkilHesaplari(k.id).isNotEmpty) ...[
             const BolumBasligi('Hesap (tüm dosyaları)'),
             HesapOzeti.toplam(depo.muvekkilHesaplari(k.id)),
           ],

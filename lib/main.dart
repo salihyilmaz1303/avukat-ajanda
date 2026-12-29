@@ -7,6 +7,7 @@ import 'bildirim.dart';
 import 'esitleme/esitleyici.dart';
 import 'guncelleme.dart';
 import 'kilit.dart';
+import 'ofis/ofis.dart';
 import 'ortak.dart';
 import 'oto_yedek.dart';
 import 'screens/ana_sayfa.dart';
@@ -15,11 +16,14 @@ import 'screens/dosya_detay.dart';
 import 'screens/dosyalar.dart';
 import 'screens/formlar.dart';
 import 'screens/kisiler.dart';
+import 'screens/ofis/kullanim_secimi.dart';
+import 'screens/ofis/ofis_ekrani.dart';
 import 'screens/takvim.dart';
 import 'screens/yapilacaklar.dart';
 import 'screens/yardim.dart';
 import 'store.dart';
 import 'tebligat/takipci.dart';
+import 'tebligat/uets_belge.dart';
 import 'tema.dart';
 import 'tercihler.dart';
 import 'widget_ozet.dart';
@@ -31,17 +35,29 @@ Future<void> main() async {
   await Tercihler.ornek.yukle();
   final depo = Depo();
   await depo.yukle();
+  try {
+    await Ofis.ornek.baslat(depo);
+  } catch (e) {
+    debugPrint('Ofis: $e');
+  }
   runApp(
     AvukatAjanda(depo: depo, acilisAnimasyonu: Tercihler.ornek.animasyonlar),
   );
   final b = Bildirimler.ornek;
   b.dokunuldu = (p) => bildirimAc(depo, p);
+  Ofis.ornek.bildirimGoster = b.ofisBildirimi;
   await b.baslat(depo);
   final ilk = b.baslangicPayload;
   if (ilk != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) => bildirimAc(depo, ilk));
   }
-  await OtoYedek.acilista(depo);
+  if (!Ofis.ornek.kurumsal) {
+    await OtoYedek.acilista(depo);
+    // Yedekten sonra: önceki sürümün yanlış aldığı tebliğ tarihlerini düzelt
+    try {
+      await eskiTebligatlariOnar(depo);
+    } catch (_) {}
+  }
   WidgetOzeti.baslat(depo);
   try {
     await Esitleyici.ornek.baslat(depo);
@@ -68,6 +84,8 @@ void bildirimAc(Depo depo, String payload) {
     nav.push(MaterialPageRoute(builder: (_) => IsFormu(is_: i)));
   } else if (tur == 'dosya' && depo.dosya(id) != null) {
     nav.push(MaterialPageRoute(builder: (_) => DosyaDetay(dosyaId: id)));
+  } else if (tur == 'ofis' && Ofis.ornek.kurumsal) {
+    nav.push(MaterialPageRoute(builder: (_) => const OfisEkrani()));
   } else if (tur == 'yapilacaklar') {
     nav.push(MaterialPageRoute(builder: (_) => const YapilacaklarEkrani()));
   }
@@ -86,27 +104,39 @@ class AvukatAjanda extends StatelessWidget {
   Widget build(BuildContext context) {
     return DepoKapsam(
       depo: depo,
-      child: MaterialApp(
-        title: 'Avukat Ajanda',
-        navigatorKey: gezgin,
-        debugShowCheckedModeBanner: false,
-        locale: const Locale('tr', 'TR'),
-        supportedLocales: const [Locale('tr', 'TR')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: uygulamaTemasi(),
-        builder: (context, child) => ListenableBuilder(
-          listenable: Tercihler.ornek,
-          builder: (context, _) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(Tercihler.ornek.yaziOlcegi),
+      child: OfisKapsam(
+        child: MaterialApp(
+          title: 'Avukat Ajanda',
+          navigatorKey: gezgin,
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('tr', 'TR'),
+          supportedLocales: const [Locale('tr', 'TR')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          theme: uygulamaTemasi(),
+          builder: (context, child) => ListenableBuilder(
+            listenable: Tercihler.ornek,
+            builder: (context, _) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(Tercihler.ornek.yaziOlcegi),
+              ),
+              child: KilitSarmal(child: child!),
             ),
-            child: KilitSarmal(child: child!),
           ),
+          home: AcilisSarmal(goster: acilisAnimasyonu, child: const _Giris()),
         ),
-        home: AcilisSarmal(goster: acilisAnimasyonu, child: const Kabuk()),
       ),
     );
   }
+}
+
+/// Seçim yapılmadıysa ilk soru, yapıldıysa uygulama. Kullanım türü değişince
+/// sekmeler baştan kurulur.
+class _Giris extends StatelessWidget {
+  const _Giris();
+  @override
+  Widget build(BuildContext context) => context.ofis.secimGerekli
+      ? const KullanimSecimi()
+      : Kabuk(key: ValueKey(context.ofis.surum));
 }
 
 class _Hedef {
@@ -136,6 +166,17 @@ const _hedefler = [
   _Hedef('Ayarlar', Icons.settings_outlined, Icons.settings, AyarlarEkrani()),
 ];
 
+/// Yalnız kurumsal modda görünen sekme (sıra: [_ofisSirasi]).
+const _ofisSirasi = 6;
+_Hedef _hedef(int i) => i < _ofisSirasi
+    ? _hedefler[i]
+    : _Hedef(
+        Ofis.ornek.yonetici ? 'Yönetici' : 'İşlerim',
+        Icons.groups_outlined,
+        Icons.groups,
+        const OfisEkrani(),
+      );
+
 /// Geniş ekranda (Windows) solda sabit menü, telefonda altta 4 sekme + Diğer.
 class Kabuk extends StatefulWidget {
   const Kabuk({super.key});
@@ -144,7 +185,9 @@ class Kabuk extends StatefulWidget {
 }
 
 class _KabukState extends State<Kabuk> {
-  int secili = Tercihler.ornek.acilisSekmesi;
+  int secili = Ofis.ornek.kurumsal
+      ? _ofisSirasi
+      : Tercihler.ornek.acilisSekmesi;
 
   @override
   void initState() {
@@ -159,7 +202,9 @@ class _KabukState extends State<Kabuk> {
   @override
   Widget build(BuildContext context) {
     final genis = context.genis;
+    final kurumsal = Ofis.ornek.kurumsal;
     if (genis) {
+      final sira = [if (kurumsal) _ofisSirasi, 0, 1, 2, 3, 4, 5];
       return Scaffold(
         body: Row(
           children: [
@@ -167,8 +212,8 @@ class _KabukState extends State<Kabuk> {
               decoration: const BoxDecoration(gradient: Renkler.railGradyan),
               child: NavigationRail(
                 extended: MediaQuery.sizeOf(context).width >= 1100,
-                selectedIndex: secili,
-                onDestinationSelected: (i) => setState(() => secili = i),
+                selectedIndex: sira.indexOf(secili),
+                onDestinationSelected: (i) => setState(() => secili = sira[i]),
                 labelType: MediaQuery.sizeOf(context).width >= 1100
                     ? NavigationRailLabelType.none
                     : NavigationRailLabelType.all,
@@ -207,7 +252,7 @@ class _KabukState extends State<Kabuk> {
                   child: MiniTeraziDugmesi(),
                 ),
                 destinations: [
-                  for (final h in _hedefler)
+                  for (final h in sira.map(_hedef))
                     NavigationRailDestination(
                       icon: Icon(h.ikon),
                       selectedIcon: Icon(h.seciliIkon),
@@ -216,18 +261,19 @@ class _KabukState extends State<Kabuk> {
                 ],
               ),
             ),
-            Expanded(child: _hedefler[secili].ekran),
+            Expanded(child: _hedef(secili).ekran),
           ],
         ),
       );
     }
     // Telefonda Kişiler ayarlar sekmesinin içinden açılır.
-    final mobil = [0, 1, 2, 3, 5];
+    // Ofiste Yapılacaklar da Diğer'den açılır.
+    final mobil = kurumsal ? [_ofisSirasi, 0, 1, 2, 5] : [0, 1, 2, 3, 5];
     final idx = mobil.contains(secili) ? mobil.indexOf(secili) : 4;
     return Scaffold(
       body: Stack(
         children: [
-          _hedefler[mobil[idx]].ekran,
+          _hedef(mobil[idx]).ekran,
           const Positioned(left: 12, bottom: 12, child: MiniTeraziDugmesi()),
         ],
       ),
@@ -238,12 +284,9 @@ class _KabukState extends State<Kabuk> {
         destinations: [
           for (final i in mobil)
             NavigationDestination(
-              icon: Icon(_hedefler[i].ikon, color: Renkler.menu[i]),
-              selectedIcon: Icon(
-                _hedefler[i].seciliIkon,
-                color: Renkler.menu[i],
-              ),
-              label: i == 5 ? 'Diğer' : _hedefler[i].ad,
+              icon: Icon(_hedef(i).ikon, color: Renkler.menu[i]),
+              selectedIcon: Icon(_hedef(i).seciliIkon, color: Renkler.menu[i]),
+              label: i == 5 ? 'Diğer' : _hedef(i).ad,
             ),
         ],
       ),

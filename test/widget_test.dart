@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:avukat_takip/screens/tercih_ekranlari.dart';
 import 'package:avukat_takip/tercihler.dart';
 import 'package:avukat_takip/main.dart';
@@ -199,6 +201,18 @@ void main() {
     });
   }
 
+  test('tüm verileri sil hiçbir kayıt bırakmaz', () async {
+    SharedPreferences.setMockInitialValues({});
+    final depo = Depo()..ornekVeriYukle();
+    depo.gorusmeler.add(Gorusme(id: 'g', tarih: DateTime(2026), not: 'gizli'));
+    depo.gorusmeSablonlari.add(GorusmeSablonu(id: 's', ad: 'Şablon'));
+    depo.hepsiniSil();
+    final m = jsonDecode(depo.jsonMetni()) as Map<String, dynamic>;
+    for (final e in m.entries.where((e) => e.value is List)) {
+      expect(e.value, isEmpty, reason: e.key);
+    }
+  });
+
   test('bildirim günleri tercihlere göre', () {
     final t = Tercihler.ornek;
     t.sureGunOnce = 7;
@@ -218,6 +232,11 @@ void main() {
       await ac(tester, boyut);
       await tester.tap(find.text(boyut.width < 800 ? 'Diğer' : 'Ayarlar').last);
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Yazı boyutu'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Yazı boyutu'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Avukat Ajanda hakkında'),

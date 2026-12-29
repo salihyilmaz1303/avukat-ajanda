@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ofis/ofis.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import '../tema.dart';
@@ -60,15 +61,32 @@ class AnaSayfa extends StatelessWidget {
         ikon: Icons.warning_amber_rounded,
         renk: geciken.isEmpty ? Renkler.yesil : Renkler.kirmizi,
       ),
-      OzetKutusu(
-        baslik: 'Müvekkillerden alacak',
-        deger: tl(alacak),
-        ikon: Icons.account_balance_wallet_outlined,
-        renk: Renkler.turkuaz,
-      ),
+      if (depo.tamYetki)
+        OzetKutusu(
+          baslik: 'Müvekkillerden alacak',
+          deger: tl(alacak),
+          ikon: Icons.account_balance_wallet_outlined,
+          renk: Renkler.turkuaz,
+        ),
     ];
+    final kontrol = isler.where((i) => i.tarihNotu != null).toList();
     final ana = <Widget>[
-      if (depo.bos) _BosBaslangic(),
+      if (depo.bos && !Ofis.ornek.kurumsal) _BosBaslangic(),
+      if (kontrol.isNotEmpty) ...[
+        BolumBasligi(
+          'Tarihi kontrol edilecek tebligatlar (${kontrol.length})',
+          renk: sureRengi,
+        ),
+        for (final i in kontrol)
+          ListTile(
+            leading: const Icon(Icons.event_busy, color: sureRengi),
+            title: Text(i.baslik),
+            subtitle: Text(i.tarihNotu!),
+            onTap: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => IsFormu(is_: i))),
+          ),
+      ],
       if (!depo.bos)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
@@ -176,13 +194,14 @@ class AnaSayfa extends StatelessWidget {
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const EmsalEkrani())),
           ),
-          IconButton(
-            tooltip: 'Aylık özet',
-            icon: const Icon(Icons.insights_outlined),
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const AylikOzetEkrani())),
-          ),
+          if (depo.tamYetki)
+            IconButton(
+              tooltip: 'Aylık özet',
+              icon: const Icon(Icons.insights_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AylikOzetEkrani()),
+              ),
+            ),
           IconButton(
             tooltip: 'Google / Outlook takvimine aktar',
             icon: const Icon(Icons.ios_share),

@@ -23,10 +23,11 @@ const kayitListeleri = [
 Map<String, dynamic> ucYolluBirlestir(
   Map<String, dynamic>? taban,
   Map<String, dynamic> yerel,
-  Map<String, dynamic> uzak,
-) {
+  Map<String, dynamic> uzak, {
+  List<String> listeler = kayitListeleri,
+}) {
   final sonuc = <String, dynamic>{...uzak, ...yerel};
-  for (final k in kayitListeleri) {
+  for (final k in listeler) {
     final t = _sozluk(taban?[k]);
     final y = _sozluk(yerel[k]);
     final u = _sozluk(uzak[k]);
@@ -71,9 +72,10 @@ Map<String, Map<String, dynamic>> _sozluk(Object? liste) {
 }
 
 /// Karşılaştırma için zaman damgası dışındaki içerik.
-String icerikImzasi(Map<String, dynamic> j) {
-  final c = <String, dynamic>{
-    for (final k in kayitListeleri) k: j[k] ?? const [],
-  };
+String icerikImzasi(
+  Map<String, dynamic> j, {
+  List<String> listeler = kayitListeleri,
+}) {
+  final c = <String, dynamic>{for (final k in listeler) k: j[k] ?? const []};
   return jsonEncode(c);
 }

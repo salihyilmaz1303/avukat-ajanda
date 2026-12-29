@@ -3,6 +3,7 @@ import 'package:avukat_takip/models.dart';
 import 'package:avukat_takip/screens/formlar.dart';
 import 'package:avukat_takip/screens/gorusmeler.dart';
 import 'package:avukat_takip/screens/tebligatlarim.dart';
+import 'package:avukat_takip/screens/uets_ekrani.dart';
 import 'package:avukat_takip/store.dart';
 import 'package:avukat_takip/tercihler.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,67 @@ void main() {
   }
 
   for (final boyut in [const Size(400, 850), const Size(1280, 800)]) {
+    testWidgets('açılmamışları çek düğmesi ve seçeneği ($boyut)', (
+      tester,
+    ) async {
+      await ac(tester, boyut);
+      var basildi = 0;
+      await git(
+        tester,
+        Scaffold(
+          body: const UetsSecenekleri(),
+          bottomNavigationBar: UetsDugmeleri(
+            uets: true,
+            etiket: '',
+            acilmamislar: () => basildi++,
+            tumu: () {},
+            diger: () {},
+          ),
+        ),
+      );
+      expect(find.textContaining('Tebliğ tarihi bundan'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Açılmamışları çek'));
+      expect(basildi, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tarihi şüpheli tebligat ana sayfada uyarılır ($boyut)', (
+      tester,
+    ) async {
+      final depo = await ac(tester, boyut);
+      final i = Is(
+        id: 'supheli',
+        baslik: 'Şüpheli tebligat',
+        uetsTarihi: DateTime.now(),
+        tebligTarihi: DateTime.now(),
+        sonGun: DateTime.now(),
+        kaynak: 'uets',
+        tarihKaynagi: 'bilinmiyor',
+        tarihNotu: 'Tarihi karşılaştırın.',
+      );
+      depo.isKaydet(i);
+      depo.belgeKaydet(
+        Belge(
+          id: 'b',
+          dosyaId: '',
+          ad: 'x.pdf',
+          tur: 'Tebligat',
+          tarih: DateTime.now(),
+          dosyaAdi: 'b.pdf',
+          tebligatGrubu: 'g',
+          isId: 'supheli',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tarihi kontrol edilecek'), findsOneWidget);
+      await git(tester, const TebligatlarimEkrani());
+      expect(find.text('Tarihi karşılaştırın.'), findsOneWidget);
+      await tester.tap(find.text('Tarih doğru'));
+      await tester.pumpAndSettle();
+      expect(i.tarihNotu, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('müvekkil görüşmesi kaydedilir ve okunur ($boyut)', (
       tester,
     ) async {

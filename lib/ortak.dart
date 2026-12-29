@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'models.dart';
+import 'ofis/ofis.dart';
 import 'screens/dosya_detay.dart';
 import 'store.dart';
 import 'tarih.dart';
@@ -14,8 +15,18 @@ class DepoKapsam extends InheritedNotifier<Depo> {
       context.dependOnInheritedWidgetOfExactType<DepoKapsam>()!.notifier!;
 }
 
+/// Ofis bilgisi (atama, iş, bildirim) değişince bağlı ekranlar yenilenir.
+class OfisKapsam extends InheritedNotifier<Ofis> {
+  OfisKapsam({super.key, required super.child}) : super(notifier: Ofis.ornek);
+}
+
 extension DepoX on BuildContext {
   Depo get depo => DepoKapsam.of(this);
+  Ofis get ofis {
+    dependOnInheritedWidgetOfExactType<OfisKapsam>();
+    return Ofis.ornek;
+  }
+
   bool get genis => MediaQuery.sizeOf(this).width >= 840;
 }
 
@@ -178,7 +189,11 @@ class IsSatiri extends StatelessWidget {
       ),
       subtitle: Text(
         [
-          'Son gün ${gunFmt(i.sonGun)}',
+          if (i.tarihBilinmiyor)
+            'Tebliğ tarihini girin'
+          else
+            'Son gün ${gunFmt(i.sonGun)}',
+          if (i.tarihNotu != null) 'Tarihi kontrol edin',
           if (i.kesin) 'Kesin süre',
           if (dosyaGoster && i.dosyaId != null) depo.dosyaBasligi(i.dosyaId),
         ].join(' · '),

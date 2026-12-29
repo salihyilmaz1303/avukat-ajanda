@@ -14,7 +14,7 @@ class Renkler {
 
   /// Menü öğelerinin kendi renkleri (Ana Sayfa, Takvim, Dosyalar,
   /// Yapılacaklar, Kişiler, Ayarlar).
-  static const menu = [morMavi, turkuaz, turuncu, pembe, mor, gri];
+  static const menu = [morMavi, turkuaz, turuncu, pembe, mor, gri, morMavi];
 
   static const railGradyan = LinearGradient(
     begin: Alignment.topCenter,

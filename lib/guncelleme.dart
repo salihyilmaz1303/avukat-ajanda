@@ -21,7 +21,10 @@ class Guncelleme {
   static bool get windows =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
   static bool get destekleniyor =>
-      (android || windows) && !Platform.environment.containsKey('FLUTTER_TEST');
+      // Geliştirici sürümünün üzerine genel sürüm kurulmasın.
+      !const bool.fromEnvironment('GELISTIRICI') &&
+      (android || windows) &&
+      !Platform.environment.containsKey('FLUTTER_TEST');
 
   static String get _dosyaAdi =>
       android ? 'AvukatAjanda.apk' : 'AvukatAjanda-Kurulum.exe';

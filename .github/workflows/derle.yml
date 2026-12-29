@@ -89,7 +89,9 @@ jobs:
             AvukatAjanda-Windows.zip
             AvukatAjanda-Kurulum.exe
 
+  # Başka daldan elle başlatılan derleme yalnız deneme içindir, yayınlanmaz
   yayinla:
+    if: github.ref == 'refs/heads/main'
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
@@ -109,3 +111,22 @@ jobs:
             AvukatAjanda.apk
             AvukatAjanda-Windows.zip
             AvukatAjanda-Kurulum.exe
+
+  # Deneme derlemesi: taslak (draft) sürüm yalnız depoya yazma izni olanlara
+  # görünür, uygulama içi güncellemeye düşmez.
+  deneme:
+    if: github.ref != 'refs/heads/main'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "deneme-${{ github.run_number }}" --draft \
+            --title "Deneme 0.3.${{ github.run_number }}" \
+            --notes "Yayınlanmamış deneme sürümü." \
+            AvukatAjanda.apk AvukatAjanda-Kurulum.exe

@@ -406,7 +406,7 @@ class MasraflarSekmesi extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
-        HesapOzeti(h),
+        if (depo.tamYetki) HesapOzeti(h),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Wrap(
@@ -418,22 +418,24 @@ class MasraflarSekmesi extends StatelessWidget {
                 icon: const Icon(Icons.add),
                 label: const Text('Masraf ekle'),
               ),
-              FilledButton.tonalIcon(
-                onPressed: () => tahsilatDuzenle(context, d.id),
-                icon: const Icon(Icons.payments_outlined),
-                label: const Text('Alınan ödeme ekle'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => UcretFormu(dosya: d))),
-                icon: const Icon(Icons.handshake_outlined),
-                label: Text(
-                  d.ucret == null
-                      ? 'Ücret anlaşması gir'
-                      : 'Ücret anlaşmasını düzenle',
+              if (depo.tamYetki) ...[
+                FilledButton.tonalIcon(
+                  onPressed: () => tahsilatDuzenle(context, d.id),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('Alınan ödeme ekle'),
                 ),
-              ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => UcretFormu(dosya: d)),
+                  ),
+                  icon: const Icon(Icons.handshake_outlined),
+                  label: Text(
+                    d.ucret == null
+                        ? 'Ücret anlaşması gir'
+                        : 'Ücret anlaşmasını düzenle',
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -473,37 +475,39 @@ class MasraflarSekmesi extends StatelessWidget {
               ],
             ),
           ),
-        BolumBasligi(
-          'Müvekkilden alınanlar (${tl(h.alinanUcret + h.alinanAvans)})',
-        ),
-        if (tahsilatlar.isEmpty) const BosMesaj('Henüz ödeme alınmadı.'),
-        for (final t in tahsilatlar)
-          ListTile(
-            leading: CircleAvatar(
-              backgroundColor: Colors.green.withValues(alpha: 0.12),
-              child: const Icon(
-                Icons.south_west,
-                color: Colors.green,
-                size: 20,
-              ),
-            ),
-            title: Text(t.tur),
-            subtitle: Text(
-              [
-                gunFmt(t.tarih),
-                if (t.aciklama.isNotEmpty) t.aciklama,
-              ].join(' · '),
-            ),
-            trailing: Text(
-              tl(t.tutar),
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-                color: Colors.green,
-              ),
-            ),
-            onTap: () => tahsilatDuzenle(context, d.id, t: t),
+        if (depo.tamYetki) ...[
+          BolumBasligi(
+            'Müvekkilden alınanlar (${tl(h.alinanUcret + h.alinanAvans)})',
           ),
+          if (tahsilatlar.isEmpty) const BosMesaj('Henüz ödeme alınmadı.'),
+          for (final t in tahsilatlar)
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Colors.green.withValues(alpha: 0.12),
+                child: const Icon(
+                  Icons.south_west,
+                  color: Colors.green,
+                  size: 20,
+                ),
+              ),
+              title: Text(t.tur),
+              subtitle: Text(
+                [
+                  gunFmt(t.tarih),
+                  if (t.aciklama.isNotEmpty) t.aciklama,
+                ].join(' · '),
+              ),
+              trailing: Text(
+                tl(t.tutar),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  color: Colors.green,
+                ),
+              ),
+              onTap: () => tahsilatDuzenle(context, d.id, t: t),
+            ),
+        ],
         if (taksitler.isNotEmpty) ...[
           const BolumBasligi('Ücret ödeme planı'),
           for (final s in taksitler)

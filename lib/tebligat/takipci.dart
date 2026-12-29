@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../esitleme/giris.dart';
 import '../esitleme/google_hata.dart';
 import '../models.dart';
+import '../ofis/ofis.dart';
 import '../store.dart';
 import '../tercihler.dart';
 import 'yakala.dart';
@@ -123,7 +124,7 @@ class TebligatTakipci extends ChangeNotifier {
 
   Future<void> kontrolEt() async {
     final depo = _depo;
-    if (depo == null || calisiyor) return;
+    if (depo == null || calisiyor || Ofis.ornek.denemede) return;
     final t = Tercihler.ornek;
     if (!t.epostaTakip && !t.smsTakip) return;
     calisiyor = true;

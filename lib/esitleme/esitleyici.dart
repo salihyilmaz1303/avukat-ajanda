@@ -38,6 +38,26 @@ class Esitleyici extends ChangeNotifier {
   Timer? _periyodik;
   AppLifecycleListener? _yasam;
 
+  bool _durakli = false;
+
+  /// Ofis modunda bireysel Drive eşitlemesi durur: ofis verisi kişisel
+  /// Drive klasörüne karışmasın. Süren tur varsa bitmesini bekler.
+  Future<void> duraklat() async {
+    _durakli = true;
+    _gecikme?.cancel();
+    while (calisiyor) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> surdur() async {
+    _durakli = false;
+    final d = _depo;
+    if (d == null) return;
+    _sonGorulenKayit = d.sonKayit;
+    if (_istemci != null) unawaited(esitle());
+  }
+
   bool get destekleniyor => DriveGiris.destekleniyor;
   bool get bagli => _istemci != null;
 
@@ -69,7 +89,7 @@ class Esitleyici extends ChangeNotifier {
 
   void _depoDegisti() {
     final d = _depo;
-    if (d == null || _uyguluyor || _istemci == null) return;
+    if (d == null || _uyguluyor || _durakli || _istemci == null) return;
     if (d.sonKayit == _sonGorulenKayit) return;
     _sonGorulenKayit = d.sonKayit;
     _gecikme?.cancel();
@@ -107,7 +127,7 @@ class Esitleyici extends ChangeNotifier {
 
   Future<void> esitle() async {
     final depo = _depo;
-    if (depo == null) return;
+    if (depo == null || _durakli) return;
     if (calisiyor) {
       _tekrar = true;
       return;

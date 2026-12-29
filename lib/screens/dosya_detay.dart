@@ -2,11 +2,13 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+import '../ofis/ofis.dart';
 import '../ortak.dart';
 import '../tarih.dart';
 import 'formlar.dart';
 import 'gorusmeler.dart';
 import 'kisiler.dart';
+import 'ofis/atama.dart';
 import 'para.dart';
 import 'zabit_sonuc.dart';
 
@@ -83,7 +85,8 @@ class DosyaDetay extends StatelessWidget {
                   value: 'arsiv',
                   child: Text(d.arsiv ? 'Arşivden çıkar' : 'Arşivle'),
                 ),
-                const PopupMenuItem(value: 'sil', child: Text('Dosyayı sil')),
+                if (depo.tamYetki)
+                  const PopupMenuItem(value: 'sil', child: Text('Dosyayı sil')),
               ],
             ),
           ],
@@ -99,7 +102,7 @@ class DosyaDetay extends StatelessWidget {
                 text: 'Süreler (${isler.where((i) => !i.tamamlandi).length})',
               ),
               Tab(text: 'Belgeler (${depo.dosyaBelgeleri(d.id).length})'),
-              const Tab(text: 'Masraf / Ücret'),
+              Tab(text: depo.tamYetki ? 'Masraf / Ücret' : 'Masraflar'),
               Tab(text: 'Notlar (${notlar.length})'),
               const Tab(text: 'Kişiler'),
             ],
@@ -194,6 +197,7 @@ class _Genel extends StatelessWidget {
             ),
           ),
         ),
+        if (Ofis.ornek.kurumsal) _Bakanlar(d.id),
         const SizedBox(height: 8),
         _Satir('Esas no', d.esasNo),
         _Satir('Mahkeme', d.mahkeme),
@@ -236,6 +240,43 @@ class _Genel extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Ofiste: dosyaya kimler bakıyor.
+class _Bakanlar extends StatelessWidget {
+  final String dosyaId;
+  const _Bakanlar(this.dosyaId);
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Ofis.ornek,
+    builder: (context, _) {
+      final o = Ofis.ornek;
+      final l = o.veri.dosyayaBakanlar(dosyaId);
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.groups_outlined),
+          title: Text(
+            l.isEmpty ? 'Kimseye atanmadı' : l.map((u) => u.ad).join(', '),
+          ),
+          subtitle: const Text('Dosyaya bakanlar'),
+          trailing: !o.yonetici
+              ? null
+              : Wrap(
+                  children: [
+                    TextButton(
+                      onPressed: () => dosyaAta(context, dosyaId),
+                      child: const Text('Ata'),
+                    ),
+                    TextButton(
+                      onPressed: () => gorevVer(context, dosyaId: dosyaId),
+                      child: const Text('İş ver'),
+                    ),
+                  ],
+                ),
+        ),
+      );
+    },
+  );
 }
 
 class _EkleButonu extends StatelessWidget {

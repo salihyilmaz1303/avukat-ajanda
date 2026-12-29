@@ -205,6 +205,9 @@ class Belge {
   // (tebligat + üst yazı) aynı gruptadır; bağlı süre kaydı.
   String? tebligatGrubu;
   String? isId;
+  String? uzakId; // ofis: yöneticinin Drive'ındaki dosya
+  // UYAP'taki evrakın kalıcı kimliği (aynı evrak tekrar indirilmesin)
+  String? kaynakNo;
 
   Belge({
     required this.id,
@@ -216,6 +219,8 @@ class Belge {
     this.boyut = 0,
     this.tebligatGrubu,
     this.isId,
+    this.uzakId,
+    this.kaynakNo,
   });
 
   /// Dosyaya bağlanmamış belge (dosyaId boş).
@@ -231,6 +236,8 @@ class Belge {
     'boyut': boyut,
     if (tebligatGrubu != null) 'tebligatGrubu': tebligatGrubu,
     if (isId != null) 'isId': isId,
+    if (uzakId != null) 'uzakId': uzakId,
+    if (kaynakNo != null) 'kaynakNo': kaynakNo,
   };
 
   factory Belge.fromJson(Map<String, dynamic> j) => Belge(
@@ -243,6 +250,8 @@ class Belge {
     boyut: j['boyut'] ?? 0,
     tebligatGrubu: j['tebligatGrubu'],
     isId: j['isId'],
+    uzakId: j['uzakId'],
+    kaynakNo: j['kaynakNo'],
   );
 }
 
@@ -386,6 +395,11 @@ class Is {
   // Otomatik yakalanan tebligatlar için: 'e-posta', 'sms', 'uets' (+ ile)
   String? kaynak;
   String? kaynakMetni;
+  // Tebliğ tarihinin nereden geldiği: 'uets', 'belge', 'liste', 'elle',
+  // 'bilinmiyor' (0.3.22 ve öncesinde null)
+  String? tarihKaynagi;
+  // Avukatın kontrol etmesi gereken tarih uyarısı
+  String? tarihNotu;
 
   Is({
     required this.id,
@@ -400,9 +414,15 @@ class Is {
     this.tamamlandi = false,
     this.kaynak,
     this.kaynakMetni,
+    this.tarihKaynagi,
+    this.tarihNotu,
   });
 
   bool get otomatik => kaynak != null;
+
+  /// Tebliğ tarihi okunamadı: son gün henüz güvenilir değil, gösterilmez.
+  bool get tarihBilinmiyor =>
+      tarihKaynagi == 'bilinmiyor' && uetsTarihi == null;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -417,6 +437,8 @@ class Is {
     'tamamlandi': tamamlandi,
     if (kaynak != null) 'kaynak': kaynak,
     if (kaynakMetni != null) 'kaynakMetni': kaynakMetni,
+    if (tarihKaynagi != null) 'tarihKaynagi': tarihKaynagi,
+    if (tarihNotu != null) 'tarihNotu': tarihNotu,
   };
 
   factory Is.fromJson(Map<String, dynamic> j) => Is(
@@ -432,6 +454,8 @@ class Is {
     tamamlandi: j['tamamlandi'] ?? false,
     kaynak: j['kaynak'],
     kaynakMetni: j['kaynakMetni'],
+    tarihKaynagi: j['tarihKaynagi'],
+    tarihNotu: j['tarihNotu'],
   );
 }
 

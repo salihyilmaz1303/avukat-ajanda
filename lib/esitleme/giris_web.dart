@@ -13,6 +13,8 @@ class GoogleIzin {
   const GoogleIzin._();
   static const drive = GoogleIzin._();
   static const gmail = GoogleIzin._();
+  static const ofis = GoogleIzin._();
+  Future<http.Client> secerekGiris(List<String> dosyalar) => girisYap();
   bool get destekleniyor => false;
   Future<http.Client?> sessizIstemci() async => null;
   Future<http.Client> girisYap() =>
