@@ -47,7 +47,7 @@ jobs:
           keyAlias=avukat
           PROPS
       # Sürüm kodu GitHub sürümlerinden büyük: mevcut kurulumun üzerine geçer.
-      - run: flutter build appbundle --release --dart-define=PLAY=true --build-name=0.3.${{ github.run_number }} --build-number=$((100000 + ${{ github.run_number }}))
+      - run: flutter build appbundle --release --dart-define=PLAY=true --build-name=0.5.${{ github.run_number }} --build-number=$((100000 + ${{ github.run_number }}))
       - name: Paketi Play kurallarına göre denetle
         run: |
           AAB=build/app/outputs/bundle/release/app-release.aab
