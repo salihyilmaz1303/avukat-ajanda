@@ -3,6 +3,7 @@
 // şimdilik satır bazlı, esas numarası ve tarihe dayalı genel bir çözümleme.
 
 import 'models.dart';
+import 'tebligat/uets_tarih.dart';
 
 class UetsTebligat {
   final String satir;
@@ -10,12 +11,14 @@ class UetsTebligat {
   final String? esasNo; // ör. 2026/123
   final String? dosyaId; // eşleşen dosya
   final String ozet;
+  final bool belirsiz; // satırda birden çok tarih var, avukat kontrol etmeli
   UetsTebligat({
     required this.satir,
     required this.tarih,
     this.esasNo,
     this.dosyaId,
     required this.ozet,
+    this.belirsiz = false,
   });
 }
 
@@ -46,12 +49,8 @@ List<UetsTebligat> uetsCozumle(String metin, List<Dosya> dosyalar) {
       .toList();
   for (var i = 0; i < satirlar.length; i++) {
     final s = satirlar[i];
-    final tm = _tarihRe.firstMatch(s);
-    if (tm == null) continue;
-    final g = int.parse(tm.group(1)!),
-        a = int.parse(tm.group(2)!),
-        y = int.parse(tm.group(3)!);
-    if (a < 1 || a > 12 || g < 1 || g > 31 || y < 2000) continue;
+    final t = uetsTarihiBul(s);
+    if (t == null) continue;
     // Tablo hücreleri ayrı satırlara düştüyse komşu satırlara da bak
     final cevre = [
       s,
@@ -65,7 +64,8 @@ List<UetsTebligat> uetsCozumle(String metin, List<Dosya> dosyalar) {
     sonuc.add(
       UetsTebligat(
         satir: s,
-        tarih: DateTime(y, a, g),
+        tarih: t.ulasma,
+        belirsiz: t.belirsiz,
         esasNo: esas,
         dosyaId: esas == null ? null : dosyaEsas[esas],
         ozet: ozet.trim().isEmpty ? s : ozet.trim(),

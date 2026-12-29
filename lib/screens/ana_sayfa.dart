@@ -67,8 +67,24 @@ class AnaSayfa extends StatelessWidget {
         renk: Renkler.turkuaz,
       ),
     ];
+    final kontrol = isler.where((i) => i.tarihNotu != null).toList();
     final ana = <Widget>[
       if (depo.bos) _BosBaslangic(),
+      if (kontrol.isNotEmpty) ...[
+        BolumBasligi(
+          'Tarihi kontrol edilecek tebligatlar (${kontrol.length})',
+          renk: sureRengi,
+        ),
+        for (final i in kontrol)
+          ListTile(
+            leading: const Icon(Icons.event_busy, color: sureRengi),
+            title: Text(i.baslik),
+            subtitle: Text(i.tarihNotu!),
+            onTap: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => IsFormu(is_: i))),
+          ),
+      ],
       if (!depo.bos)
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
