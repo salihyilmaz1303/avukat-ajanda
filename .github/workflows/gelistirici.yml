@@ -84,7 +84,7 @@ jobs:
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
-          & $iscc "/DAppVersion=0.4.${{ github.run_number }}" windows/installer/kurulum.iss
+          & $iscc "/DGelistirici" "/DAppVersion=0.4.${{ github.run_number }}" windows/installer/kurulum.iss
       - name: Taslak sürüme ekle
         shell: pwsh
         env:

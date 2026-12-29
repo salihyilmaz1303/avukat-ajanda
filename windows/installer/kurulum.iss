@@ -1,4 +1,4 @@
-; Avukat Ajanda Windows kurulum betiği (Inno Setup 6)
+﻿; Avukat Ajanda Windows kurulum betiği (Inno Setup 6)
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
@@ -29,9 +29,27 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+#ifdef Gelistirici
+Source: "gelistirici.txt"; DestDir: "{app}"; Flags: ignoreversion
+#endif
+
+[InstallDelete]
+Type: files; Name: "{app}\gelistirici.txt"
+
 [Icons]
 Name: "{group}\Avukat Ajanda"; Filename: "{app}\AvukatAjanda.exe"
 Name: "{autodesktop}\Avukat Ajanda"; Filename: "{app}\AvukatAjanda.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\AvukatAjanda.exe"; Description: "{cm:LaunchProgram,Avukat Ajanda}"; Flags: nowait postinstall
+
+#ifndef Gelistirici
+[Code]
+// Geliştirici sürümünün üzerine yanlışlıkla genel sürüm kurulmasın.
+function InitializeSetup(): Boolean;
+begin
+  Result := True;
+  if FileExists(ExpandConstant('{localappdata}\Programs\Avukat Ajanda\gelistirici.txt')) then
+    Result := MsgBox('Bu bilgisayarda size özel geliştirici sürümü kurulu. Genel sürüm onun yerine geçer (kayıtlarınız silinmez). Yine de kurulsun mu?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+end;
+#endif

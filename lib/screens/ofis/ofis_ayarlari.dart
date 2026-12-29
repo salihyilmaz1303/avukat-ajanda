@@ -54,15 +54,22 @@ class _KullanimAyarlariState extends State<KullanimAyarlari> {
                 onTap: () => o.ofiseDon(onceki!),
               ),
             ListTile(
-              leading: const Icon(Icons.group_add_outlined),
-              title: Text(onceki == null ? 'Kurumsala geç' : 'Başka bir ofis'),
-              subtitle: const Text(
-                'Ofis kurun ya da davetle katılın. Bireysel kayıtlarınız '
-                'ayrı durur, silinmez.',
+              leading: const Icon(Icons.admin_panel_settings_outlined),
+              title: Text(
+                onceki == null
+                    ? 'Yönetici olarak ofis kur'
+                    : 'Yönetici olarak başka ofis kur',
               ),
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const KurumsalGiris())),
+              subtitle: const Text(
+                'Bireysel kayıtlarınız ayrı durur, silinmez.',
+              ),
+              onTap: () => kurumsalGiris(context, yonetici: true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.mail_outline),
+              title: const Text('Davetle katıl'),
+              subtitle: const Text('Yöneticinizin gönderdiği davet mesajıyla'),
+              onTap: () => kurumsalGiris(context, yonetici: false),
             ),
           ] else ...[
             ListTile(

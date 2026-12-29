@@ -8,7 +8,8 @@ import '../../ofis/ofis.dart';
 import '../../tema.dart';
 import '../formlar.dart';
 
-/// İlk açılışta: bireysel mi kurumsal mı?
+/// İlk açılışta: bireysel, yönetici ya da davetle katılan. Çalışan rolü elle
+/// seçilemez, yalnız yöneticinin davetiyle gelir.
 class KullanimSecimi extends StatelessWidget {
   const KullanimSecimi({super.key});
 
@@ -38,14 +39,18 @@ class KullanimSecimi extends StatelessWidget {
                   onTap: Ofis.ornek.bireyselSec,
                 ),
                 _Secenek(
-                  ikon: Icons.groups_outlined,
-                  baslik: 'Kurumsal',
+                  ikon: Icons.admin_panel_settings_outlined,
+                  baslik: 'Yönetici',
                   metin:
-                      'Ofiste birlikte çalışıyoruz. Yönetici işleri dağıtır, '
-                      'herkes yalnız kendisine atananı görür.',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const KurumsalGiris()),
-                  ),
+                      'Ofisimi kuracağım. İşleri ben dağıtırım, herkes yalnız '
+                      'kendisine atananı görür.',
+                  onTap: () => kurumsalGiris(context, yonetici: true),
+                ),
+                _Secenek(
+                  ikon: Icons.mail_outline,
+                  baslik: 'Davetle katıl',
+                  metin: 'Ofisimin yöneticisi bana davet mesajı gönderdi.',
+                  onTap: () => kurumsalGiris(context, yonetici: false),
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -91,9 +96,15 @@ class _Secenek extends StatelessWidget {
   );
 }
 
+Future<void> kurumsalGiris(BuildContext context, {required bool yonetici}) =>
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => KurumsalGiris(yonetici: yonetici)),
+    );
+
 /// Yönetici ofis kurar, çalışan davetle katılır.
 class KurumsalGiris extends StatefulWidget {
-  const KurumsalGiris({super.key});
+  final bool yonetici;
+  const KurumsalGiris({super.key, required this.yonetici});
   @override
   State<KurumsalGiris> createState() => _KurumsalGirisState();
 }
@@ -101,7 +112,7 @@ class KurumsalGiris extends StatefulWidget {
 class _KurumsalGirisState extends State<KurumsalGiris> {
   final ofisAdi = TextEditingController();
   final davet = TextEditingController();
-  bool yonetici = true;
+  bool get yonetici => widget.yonetici;
   bool calisiyor = false;
   String? hata;
 
@@ -152,27 +163,15 @@ class _KurumsalGirisState extends State<KurumsalGiris> {
   Widget build(BuildContext context) {
     final d = yonetici ? null : Davet.oku(davet.text);
     return Scaffold(
-      appBar: AppBar(title: const Text('Kurumsal kullanım')),
+      appBar: AppBar(
+        title: Text(yonetici ? 'Yönetici: ofis kur' : 'Davetle katıl'),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Ofis kur')),
-                  ButtonSegment(value: false, label: Text('Davetle katıl')),
-                ],
-                selected: {yonetici},
-                onSelectionChanged: calisiyor
-                    ? null
-                    : (s) => setState(() {
-                        yonetici = s.first;
-                        hata = null;
-                      }),
-              ),
-              const SizedBox(height: 20),
               if (yonetici) ...[
                 TextField(controller: ofisAdi, decoration: kutu('Ofisin adı')),
                 const SizedBox(height: 12),

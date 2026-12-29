@@ -18,6 +18,16 @@ class KilavuzMaddesi {
 
 const kilavuz = <KilavuzMaddesi>[
   KilavuzMaddesi(
+    'Ofis olarak birlikte çalışma',
+    'Yönetici: Ayarlar → Kullanım türü → "Yönetici olarak ofis kur". Ofis '
+        'verisi yöneticinin kendi Google Drive\'ında durur. Yönetici '
+        'Paneli\'nin Ekip sekmesinden kişi ekleyip davet mesajını gönderin. '
+        'Çalışan: "Davetle katıl"ı seçip mesajı yapıştırır ve yalnız '
+        'kendisine atanan dosya, iş ve tebligatları görür. Çalışanların '
+        'gönderdikleri, yöneticinin uygulaması bir cihazda açıkken işlenir.',
+    ['ofis', 'kurumsal', 'yönetici', 'patron', 'davet', 'ekip', 'çalışan'],
+  ),
+  KilavuzMaddesi(
     'Emsal karar arama',
     'Ana sayfanın üstündeki tokmak simgesine basın. Anahtar kelimeleri yazın, '
         'Yargıtay, UYAP Emsal (istinaf ve ilk derece) ya da Danıştay\'ı seçin. '

@@ -1,3 +1,5 @@
+- YENİ, ofis olarak birlikte çalışma: ilk açılışta Bireysel, Yönetici ya da Davetle katıl seçilir. Yönetici ofisini kendi Google Drive'ında kurar, ekibini davet eder, dosya, iş ve tebligat atar; çalışan yalnız kendisine atananları görür. Bireysel kullananlarda hiçbir şey değişmez, geçmek isteyen Ayarlar → Kullanım türü'nü kullanır
+- Ofis modu ilk sürümdür. Google bağlantısı şimdilik yalnız deneme listesine eklenen hesaplarla çalışır
 - ÖNEMLİ, UETS süreleri düzeltildi: tebliğ tarihi artık tebligatı kaydettiğiniz ya da okuduğunuz günden değil, UETS'ye ulaştığı günden (+5 gün) hesaplanır. Tarih okunamazsa bugünün tarihi yazılmaz, sizden istenir
 - Daha önce çekilmiş tebligatlar açılışta yeniden kontrol edilir: düzeltilenler ve doğrulanamayanlar ana sayfada "Tarihi kontrol edilecek tebligatlar" altında listelenir. Lütfen bu listeye bakın
 - UETS'de "Açılmamışları çek" ve "Tümünü çek" düğmeleri sayfanın altında. UETS paketinin içindeki üst yazı ve ekler ayrı ayrı kaydedilir

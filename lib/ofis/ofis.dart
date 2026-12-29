@@ -470,8 +470,8 @@ class Ofis extends ChangeNotifier {
   String davetMetni(Uye u) =>
       'Avukat Ajanda: ${veri.ad} ofisine davet\n\n'
       '1. Avukat Ajanda\'yı kurun ve açın.\n'
-      '2. "Kurumsal" → "Davetle katıl"ı seçip bu mesajın tamamını '
-      'yapıştırın.\n'
+      '2. "Davetle katıl"ı seçip bu mesajın tamamını yapıştırın. Uygulama '
+      'zaten kuruluysa: Ayarlar → Kullanım türü → Davetle katıl.\n'
       '3. ${u.eposta} hesabıyla Google\'a girin ve çıkan 3 dosyayı seçip '
       'onaylayın.\n\n${Davet.kod(veri.ad, u)}';
 

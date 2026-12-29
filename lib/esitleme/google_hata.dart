@@ -9,11 +9,10 @@ String googleHataMetni(String neye, Object e) {
       k.contains('canceled') ||
       k.contains('cancelled')) {
     b.write(
-      '\n\nGoogle "403 access_denied" gösterdiyse: Google Cloud Console\'da '
-      'projenizi açın → "Google Auth Platform" (OAuth izin ekranı) → '
-      '"Kitle / Audience" → "Test kullanıcıları" bölümüne giriş yaptığınız '
-      'Gmail adresini ekleyin, sonra tekrar deneyin. Uygulama "Test" '
-      'aşamasındayken yalnızca bu listedeki hesaplar izin verebilir.',
+      '\n\nGoogle "403 access_denied" gösterdiyse: Google bağlantısı şimdilik '
+      'yalnız deneme listesindeki hesaplara açık. Uygulamayı size veren '
+      'kişiden, giriş yaptığınız Gmail adresini listeye eklemesini isteyin, '
+      'sonra tekrar deneyin.',
     );
   }
   b.write('\n\nAyrıntı: $ham');
