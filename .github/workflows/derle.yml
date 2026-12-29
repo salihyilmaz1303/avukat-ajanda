@@ -89,7 +89,9 @@ jobs:
             AvukatAjanda-Windows.zip
             AvukatAjanda-Kurulum.exe
 
+  # Başka daldan elle başlatılan derleme yalnız deneme içindir, yayınlanmaz
   yayinla:
+    if: github.ref == 'refs/heads/main'
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
