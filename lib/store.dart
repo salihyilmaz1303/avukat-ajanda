@@ -418,6 +418,8 @@ class Depo extends ChangeNotifier {
     belgeler.clear();
     masraflar.clear();
     tahsilatlar.clear();
+    gorusmeler.clear();
+    gorusmeSablonlari.clear();
     _kaydet();
   }
 

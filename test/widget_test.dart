@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:avukat_takip/screens/tercih_ekranlari.dart';
 import 'package:avukat_takip/tercihler.dart';
 import 'package:avukat_takip/main.dart';
@@ -198,6 +200,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  test('tüm verileri sil hiçbir kayıt bırakmaz', () async {
+    SharedPreferences.setMockInitialValues({});
+    final depo = Depo()..ornekVeriYukle();
+    depo.gorusmeler.add(Gorusme(id: 'g', tarih: DateTime(2026), not: 'gizli'));
+    depo.gorusmeSablonlari.add(GorusmeSablonu(id: 's', ad: 'Şablon'));
+    depo.hepsiniSil();
+    final m = jsonDecode(depo.jsonMetni()) as Map<String, dynamic>;
+    for (final e in m.entries.where((e) => e.value is List)) {
+      expect(e.value, isEmpty, reason: e.key);
+    }
+  });
 
   test('bildirim günleri tercihlere göre', () {
     final t = Tercihler.ornek;

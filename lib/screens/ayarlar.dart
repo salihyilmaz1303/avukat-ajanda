@@ -172,7 +172,9 @@ class AyarlarEkrani extends StatelessWidget {
               onTap: () async {
                 if (await onayla(
                       context,
-                      'Bu cihazdaki tüm dosya, duruşma, iş ve kişiler silinecek. Emin misiniz?',
+                      'Bu cihazdaki tüm dosya, duruşma, iş, kişi, belge ve '
+                      'müvekkil görüşmeleri silinecek. Yanlışlık olursa diye '
+                      'otomatik yedekler bu cihazda kalır. Emin misiniz?',
                     ) &&
                     context.mounted) {
                   await OtoYedek.al(depo, 'geri-yukleme-oncesi');
