@@ -34,7 +34,7 @@ class TebligatlarimEkrani extends StatelessWidget {
       body: gruplar.isEmpty
           ? const BosMesaj(
               'Henüz UETS\'den çekilmiş tebligat yok.\n\nUETS\'ye uygulama '
-              'içinden girip tebligatı açın ya da "Tebligatları çek"e basın; '
+              'içinden girip "Açılmamışları çek"e basın ya da tebligatı açın; '
               'tebligat ve üst yazısı buraya kendiliğinden eklenir.',
             )
           : ListView(
@@ -96,7 +96,9 @@ class _GrupKarti extends StatelessWidget {
                 if (i?.uetsTarihi != null)
                   'UETS\'ye ulaşma: ${gunFmt(i!.uetsTarihi!)} → tebliğ: '
                       '${gunFmt(i.tebligTarihi ?? uetsTeblig(i.uetsTarihi!))}',
-                if (i != null)
+                if (i != null && i.uetsTarihi == null)
+                  'Tebliğ tarihi girilmedi, son gün hesaplanmadı.'
+                else if (i != null)
                   sureli
                       ? 'Süre: ${i.sureMiktar} ${i.sureBirim}'
                             '${i.kesin ? ' (kesin)' : ''} → son gün '
@@ -108,6 +110,31 @@ class _GrupKarti extends StatelessWidget {
                 color: sureli ? null : Theme.of(context).colorScheme.error,
               ),
             ),
+            if (i?.tarihNotu != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        i!.tarihNotu!,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                    if (i.uetsTarihi != null)
+                      TextButton(
+                        onPressed: () {
+                          i.tarihNotu = null;
+                          depo.isKaydet(i);
+                        },
+                        child: const Text('Tarih doğru'),
+                      ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 4),
             for (final b in belgeler)
               ListTile(

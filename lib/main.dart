@@ -23,6 +23,7 @@ import 'screens/yapilacaklar.dart';
 import 'screens/yardim.dart';
 import 'store.dart';
 import 'tebligat/takipci.dart';
+import 'tebligat/uets_belge.dart';
 import 'tema.dart';
 import 'tercihler.dart';
 import 'widget_ozet.dart';
@@ -50,7 +51,13 @@ Future<void> main() async {
   if (ilk != null) {
     WidgetsBinding.instance.addPostFrameCallback((_) => bildirimAc(depo, ilk));
   }
-  if (!Ofis.ornek.kurumsal) await OtoYedek.acilista(depo);
+  if (!Ofis.ornek.kurumsal) {
+    await OtoYedek.acilista(depo);
+    // Yedekten sonra: önceki sürümün yanlış aldığı tebliğ tarihlerini düzelt
+    try {
+      await eskiTebligatlariOnar(depo);
+    } catch (_) {}
+  }
   WidgetOzeti.baslat(depo);
   try {
     await Esitleyici.ornek.baslat(depo);

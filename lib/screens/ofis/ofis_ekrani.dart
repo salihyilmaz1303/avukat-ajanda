@@ -236,7 +236,8 @@ class _TebligatKarti extends StatelessWidget {
     final k = v.karar(i.id);
     final bakan = v.dosyayaBakanlar(i.dosyaId).map((u) => u.ad).join(', ');
     final belgeler = depo.belgeler.where((b) => b.isId == i.id).toList();
-    final sureli = i.sureMiktar != null;
+    final tarihsiz = i.tarihBilinmiyor;
+    final sureli = i.sureMiktar != null && !tarihsiz;
     final ekleyen = v.ekleyenler[i.id];
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -257,7 +258,11 @@ class _TebligatKarti extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  sureli ? kalanGunMetni(i.sonGun) : 'Süre yok',
+                  tarihsiz
+                      ? 'Tarih yok'
+                      : sureli
+                      ? kalanGunMetni(i.sonGun)
+                      : 'Süre yok',
                   style: TextStyle(
                     color: sureli ? isRenk(i) : sureRengi,
                     fontWeight: FontWeight.w700,
@@ -271,13 +276,16 @@ class _TebligatKarti extends StatelessWidget {
                 i.dosyaId == null
                     ? 'Dosyaya bağlanmadı'
                     : depo.dosyaBasligi(i.dosyaId),
-                if (i.tebligTarihi != null)
+                if (i.tebligTarihi != null && !tarihsiz)
                   'Tebliğ: ${gunFmt(i.tebligTarihi!)}',
                 sureli
                     ? 'Süre: ${i.sureMiktar} ${i.sureBirim}'
                           '${i.kesin ? ' (kesin)' : ''} · son gün ${gunFmt(i.sonGun)}'
+                    : tarihsiz
+                    ? 'Tebliğ tarihi okunamadı; belgeyi açıp tarihi girin.'
                     : 'Tebligatın içinde süre bulunamadı; belgeyi açıp '
                           'son günü girin.',
+                if (i.tarihNotu != null) 'Dikkat: ${i.tarihNotu}',
                 if (ekleyen != null) 'Çeken: ${v.kisiAdi(ekleyen)}',
                 if (i.dosyaId != null)
                   'Dosyaya bakan: ${bakan.isEmpty ? 'kimse' : bakan}',
@@ -294,7 +302,13 @@ class _TebligatKarti extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: () => _git(context, IsFormu(is_: i)),
-                  child: Text(sureli ? 'Düzenle' : 'Son günü gir'),
+                  child: Text(
+                    tarihsiz
+                        ? 'Tarihi gir'
+                        : sureli
+                        ? 'Düzenle'
+                        : 'Son günü gir',
+                  ),
                 ),
                 if (i.dosyaId == null)
                   FilledButton.tonal(

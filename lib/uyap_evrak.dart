@@ -8,56 +8,91 @@ import 'models.dart';
 import 'screens/para.dart' show belgeTuruTahmin;
 import 'store.dart';
 import 'tebligat/uets_belge.dart';
+import 'uyap.dart';
+import 'uyap_servis.dart';
 
 class EvrakToplayici {
   final Depo depo;
-  EvrakToplayici(this.depo);
+  final Future<void> Function(String dosyaAdi, Uint8List veri) yaz;
+  EvrakToplayici(this.depo, {this.yaz = BelgeDeposu.yaz});
 
-  /// Evrakların ekleneceği dosya.
-  String? dosyaId;
-  final _imzalar = <String>{};
+  bool varMi(String dosyaId, String kaynakNo) =>
+      depo.belgeler.any((b) => b.dosyaId == dosyaId && b.kaynakNo == kaynakNo);
 
-  Future<Belge?> belgeGeldi(Uint8List veri, String ad) async {
-    final d = dosyaId;
-    if (d == null) return null;
-    final uzanti = belgeUzantisi(veri, ad);
-    if (uzanti.isEmpty || veri.length < 200) return null;
-    final imza = belgeImzasi(veri);
-    final anahtar = '$d|$imza';
-    if (!_imzalar.add(anahtar)) return null;
-    if (depo.belgeler.any((b) => b.dosyaId == d && b.id.endsWith('_$imza'))) {
-      return null;
+  /// Evrakı dosyaya kaydeder; yeni eklenen belge sayısını döner. Tanınmayan
+  /// içerikte null döner (eksik sayılır).
+  Future<int?> kaydet(
+    String dosyaId,
+    Uint8List veri, {
+    required String ad,
+    required String kaynakNo,
+    DateTime? tarih,
+    String icerikTuru = '',
+  }) async {
+    var n = 0;
+    var tanindi = false;
+    for (final p in paketiAc(veri, ad)) {
+      var uzanti = belgeUzantisi(p.veri, p.ad);
+      if (uzanti == '.eyp') continue;
+      if (uzanti.isEmpty) uzanti = _digerUzanti(p.veri, icerikTuru);
+      if (uzanti.isEmpty) continue;
+      tanindi = true;
+      final imza = belgeImzasi(p.veri);
+      final eski = depo.belgeler
+          .where((b) => b.dosyaId == dosyaId && b.id.endsWith('_$imza'))
+          .firstOrNull;
+      if (eski != null) {
+        // Aynı içerik zaten var; bir daha indirilmesin
+        eski.kaynakNo ??= kaynakNo;
+        if (eski.kaynakNo == kaynakNo) continue;
+      }
+      final id = '${yeniId()}_$imza';
+      await yaz('$id$uzanti', p.veri);
+      final bAd = p.ad == ad ? ad : '$ad - ${p.ad}';
+      depo.belgeler.add(
+        Belge(
+          id: id,
+          dosyaId: dosyaId,
+          ad: bAd,
+          tur: belgeTuruTahmin(bAd),
+          tarih: tarih ?? DateTime.now(),
+          dosyaAdi: '$id$uzanti',
+          boyut: p.veri.length,
+          kaynakNo: kaynakNo,
+        ),
+      );
+      n++;
     }
-    final id = '${yeniId()}_$imza';
-    final dosyaAdi = '$id$uzanti';
-    await BelgeDeposu.yaz(dosyaAdi, veri);
-    var temiz = ad.trim();
-    if (temiz.isEmpty || temiz == 'download') temiz = 'UYAP evrakı';
-    final b = Belge(
-      id: id,
-      dosyaId: d,
-      ad: temiz,
-      tur: belgeTuruTahmin(temiz),
-      tarih: DateTime.now(),
-      dosyaAdi: dosyaAdi,
-      boyut: veri.length,
-    );
-    depo.belgeKaydet(b);
-    return b;
+    if (tanindi) depo.degisti();
+    return tanindi ? n : null;
   }
 }
 
-/// UYAP sorgu formundaki yargı türü adı.
-String yargiTuru(Dosya d) => switch (d.tur) {
-  'Ceza' => 'ceza',
-  'İdare' => 'idari',
-  'İcra' => 'icra',
-  _ => 'hukuk',
-};
+String _digerUzanti(Uint8List v, String tur) {
+  bool bas(List<int> b) =>
+      v.length > b.length &&
+      [for (var i = 0; i < b.length; i++) v[i] == b[i]].every((x) => x);
+  if (bas([0x49, 0x49, 0x2A]) || bas([0x4D, 0x4D, 0x00])) return '.tif';
+  if (bas([0xFF, 0xD8])) return '.jpg';
+  if (bas([0x89, 0x50, 0x4E])) return '.png';
+  if (bas([0xD0, 0xCF, 0x11])) return '.doc';
+  if (tur.contains('html')) return '.html';
+  return '';
+}
 
-/// "2026/123 E." → (2026, 123)
-(int, int)? esasParca(String esasNo) {
-  final m = RegExp(r'(\d{4})\s*/\s*(\d{1,7})').firstMatch(esasNo);
-  if (m == null) return null;
-  return (int.parse(m.group(1)!), int.parse(m.group(2)!));
+/// UYAP kaydını uygulamadaki dosyayla eşleştirir; yoksa oluşturur.
+({Dosya dosya, bool yeni}) uyapDosyasiKaydet(Depo depo, UyapKayit k) {
+  final d = dosyaEslestir(k.esasNo, k.mahkeme, depo.dosyalar);
+  if (d != null) return (dosya: d, yeni: false);
+  final y = Dosya(
+    id: yeniId(),
+    esasNo: k.esasNo,
+    mahkeme: k.mahkeme,
+    tur: k.tur,
+    durum: k.acik ? 'Derdest' : 'Kapandı / Arşiv',
+    arsiv: !k.acik,
+    acilisTarihi: k.acilis,
+  );
+  depo.dosyalar.add(y);
+  return (dosya: y, yeni: true);
 }

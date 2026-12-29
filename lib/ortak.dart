@@ -189,7 +189,11 @@ class IsSatiri extends StatelessWidget {
       ),
       subtitle: Text(
         [
-          'Son gün ${gunFmt(i.sonGun)}',
+          if (i.tarihBilinmiyor)
+            'Tebliğ tarihini girin'
+          else
+            'Son gün ${gunFmt(i.sonGun)}',
+          if (i.tarihNotu != null) 'Tarihi kontrol edin',
           if (i.kesin) 'Kesin süre',
           if (dosyaGoster && i.dosyaId != null) depo.dosyaBasligi(i.dosyaId),
         ].join(' · '),

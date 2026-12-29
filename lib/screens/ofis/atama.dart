@@ -12,8 +12,11 @@ import 'ofis_ekrani.dart';
 
 /// Tebligata bağlı işte son gün tebligattan gelir: süre düzeltilirse iş de
 /// düzelmiş olur.
-DateTime? gorevSonGunu(Depo depo, Gorev g) =>
-    depo.isler.where((i) => i.id == g.isId).firstOrNull?.sonGun ?? g.sonGun;
+DateTime? gorevSonGunu(Depo depo, Gorev g) {
+  final i = depo.isler.where((i) => i.id == g.isId).firstOrNull;
+  if (i == null) return g.sonGun;
+  return i.tarihBilinmiyor ? null : i.sonGun;
+}
 
 List<Uye> _secenekler([String? haric]) => [
   for (final u in Ofis.ornek.veri.uyeler)
@@ -185,7 +188,11 @@ class _GorevFormuState extends State<_GorevFormu> {
           atanan: kisi!,
           dosyaId: dosyaId,
           isId: t?.id ?? (dosyaId == e?.dosyaId ? e?.isId : null),
-          sonGun: t?.sonGun ?? sonGun,
+          sonGun: t == null
+              ? sonGun
+              : t.tarihBilinmiyor
+              ? null
+              : t.sonGun,
           durum: e?.durum ?? GorevDurumu.yeni,
           yanit: e?.yanit ?? '',
           olusturma: e?.olusturma,
@@ -213,7 +220,7 @@ class _GorevFormuState extends State<_GorevFormu> {
         if (t != null)
           Text(
             '${t.baslik}\n${context.depo.dosyaBasligi(t.dosyaId)}\n'
-            'Son gün: ${gunFmt(t.sonGun)} (${kalanGunMetni(t.sonGun)})',
+            '${t.tarihBilinmiyor ? 'Tebliğ tarihi okunamadı, son gün belli değil' : 'Son gün: ${gunFmt(t.sonGun)} (${kalanGunMetni(t.sonGun)})'}',
           ),
         DropdownButtonFormField<String>(
           initialValue: kisi,

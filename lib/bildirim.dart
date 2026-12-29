@@ -258,6 +258,7 @@ class Bildirimler {
         id: id++,
         title: '${i.kesin ? 'Kesin süre: ' : ''}${i.baslik}',
         body:
+            '${i.tarihNotu == null ? '' : 'Tarihi kontrol edin · '}'
             '${sureMetni(kalanGun(i.sonGun))} (${gunFmt(i.sonGun)}) · '
             '${depo.dosyaBasligi(i.dosyaId)}',
         notificationDetails: _detay,

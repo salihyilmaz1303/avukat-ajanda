@@ -1,3 +1,8 @@
+- ÖNEMLİ, UETS süreleri düzeltildi: tebliğ tarihi artık tebligatı kaydettiğiniz ya da okuduğunuz günden değil, UETS'ye ulaştığı günden (+5 gün) hesaplanır. Tarih okunamazsa bugünün tarihi yazılmaz, sizden istenir
+- Daha önce çekilmiş tebligatlar açılışta yeniden kontrol edilir: düzeltilenler ve doğrulanamayanlar ana sayfada "Tarihi kontrol edilecek tebligatlar" altında listelenir. Lütfen bu listeye bakın
+- UETS'de "Açılmamışları çek" ve "Tümünü çek" düğmeleri sayfanın altında. UETS paketinin içindeki üst yazı ve ekler ayrı ayrı kaydedilir
+- UYAP'tan çekme yenilendi: "Tüm dosyalarımı kaydet" açık ve kapalı bütün dosyaları alır, "Tüm dosyaları ve evraklarını çek" evrakları da indirir (durdurursanız kaldığı yerden devam eder), "Açık dosyanın evraklarını çek" UYAP'ta son açtığınız dosyanın evraklarını indirir. Alınamayanlar sonunda liste olarak gösterilir. Savcılık dosyaları henüz dahil değil
+- Aynı esas numaralı farklı mahkeme dosyaları artık birbirine karışmaz
 - Alttaki bildirimler (ör. "Tebligat kaydedildi / Tebligatlarım") artık birkaç saniye sonra kendiliğinden kaybolur
 - Emsal karar arama artık çalışıyor: Yargıtay, Danıştay ve UYAP Emsal siteleri yeni arama servisine geçmişti, uygulama artık doğrudan bu yeni servisleri kullanıyor. Sonuçlarda daire, esas/karar no, tarih ve kısa özet görünür; kararı açıp dosyaya kaydedebilirsiniz. Yargıtay sonuçları sitedekiyle aynı sırada gelir
 - Emsal karar arama yeniden düzeltildi: uygulama aramayı sitenin kendi arama kutusuyla yapıp sonucu oradan alıyor (sitenin adres ve istek biçimi değişse de çalışır). Sitede kendiniz arama yaparsanız sonuçlar da listeye gelir. Hata olursa "Hata ayrıntısını kopyala" düğmesi çıkar
