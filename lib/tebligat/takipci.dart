@@ -36,7 +36,7 @@ class TebligatTakipci extends ChangeNotifier {
   /// Yeni açılan kayıtlar için (bildirim göstermek üzere).
   void Function(List<Is>)? yeniKayitlar;
 
-  bool get epostaDestekli => GoogleIzin.gmail.destekleniyor;
+  bool get epostaDestekli => !playSurumu && GoogleIzin.gmail.destekleniyor;
   bool get smsDestekli =>
       !playSurumu && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   bool get epostaBagli => _gmail != null;

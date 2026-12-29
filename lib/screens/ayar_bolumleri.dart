@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kilit.dart';
+import '../surum.dart';
 import '../tebligat/takipci.dart';
 import '../tercihler.dart';
 import 'formlar.dart';
@@ -84,7 +85,7 @@ class UetsAyarlari extends StatelessWidget {
               value: t.epostaTakip && tk.epostaBagli,
               onChanged: (v) => v ? tk.epostaBaglan() : tk.epostaKes(),
             )
-          else
+          else if (!playSurumu)
             const ListTile(
               enabled: false,
               leading: Icon(Icons.mail_outline),
@@ -102,7 +103,7 @@ class UetsAyarlari extends StatelessWidget {
               value: t.smsTakip,
               onChanged: (v) => v ? tk.smsAc() : tk.smsKapat(),
             ),
-          if (t.epostaTakip || t.smsTakip)
+          if (!playSurumu && (t.epostaTakip || t.smsTakip))
             ListTile(
               leading: tk.calisiyor
                   ? const SizedBox(

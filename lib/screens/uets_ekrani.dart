@@ -11,6 +11,7 @@ import 'package:webview_all/webview_all.dart';
 
 import '../animasyon.dart';
 import '../ortak.dart';
+import '../surum.dart';
 import '../tarih.dart';
 import '../models.dart';
 import '../store.dart';
@@ -1702,7 +1703,9 @@ class OtomatikTebligatlarEkrani extends StatelessWidget {
       appBar: AppBar(title: const Text('Otomatik yakalanan tebligatlar')),
       body: l.isEmpty
           ? const BosMesaj(
-              'Henüz e-posta veya SMS\'ten yakalanan tebligat yok.',
+              playSurumu
+                  ? 'Henüz otomatik kaydedilen tebligat yok.'
+                  : 'Henüz e-posta veya SMS\'ten yakalanan tebligat yok.',
             )
           : ListView(
               children: [

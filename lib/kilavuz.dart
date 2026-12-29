@@ -180,31 +180,28 @@ const kilavuz = <KilavuzMaddesi>[
     hedef: 'dosyalar',
     hedefEtiketi: 'Dosyalara git',
   ),
-  KilavuzMaddesi(
-    playSurumu
-        ? 'E-postadan otomatik tebligat yakalama'
-        : 'E-posta ve SMS\'ten otomatik tebligat yakalama',
-    'Ayarlar → UETS bölümünden Gmail\'i bağlayın'
-    '${playSurumu ? '. ' : ' ve/veya SMS takibini açın. '}'
-    'UETS\'den "adınıza tebligat ulaştı" bildirimi geldiğinde uygulama '
-    'kendiliğinden "UETS tebligatı geldi" kaydı açar ve tebliğ tarihini '
-    'hesaplar. '
-    '${playSurumu ? '' : 'Aynı tebligat hem e-posta hem SMS ile gelirse tek kayıt olur. '}'
-    'Hatalı kayıtları "Otomatik yakalanan tebligatlar" ekranından '
-    'silebilirsiniz. Kontrol uygulama açıkken birkaç dakikada bir yapılır.',
-    [
-      'e-posta',
-      'eposta',
-      'mail',
-      'gmail',
-      'sms',
-      'mesaj',
-      'otomatik',
-      'yakala',
-    ],
-    hedef: 'otomatik',
-    hedefEtiketi: 'Yakalanan tebligatlar',
-  ),
+  if (!playSurumu)
+    KilavuzMaddesi(
+      'E-posta ve SMS\'ten otomatik tebligat yakalama',
+      'Ayarlar → UETS bölümünden Gmail\'i bağlayın ve/veya SMS takibini açın. '
+          'UETS\'den "adınıza tebligat ulaştı" bildirimi geldiğinde uygulama '
+          'kendiliğinden "UETS tebligatı geldi" kaydı açar ve tebliğ tarihini '
+          'hesaplar. Aynı tebligat hem e-posta hem SMS ile gelirse tek kayıt '
+          'olur. Hatalı kayıtları "Otomatik yakalanan tebligatlar" ekranından '
+          'silebilirsiniz. Kontrol uygulama açıkken birkaç dakikada bir yapılır.',
+      [
+        'e-posta',
+        'eposta',
+        'mail',
+        'gmail',
+        'sms',
+        'mesaj',
+        'otomatik',
+        'yakala',
+      ],
+      hedef: 'otomatik',
+      hedefEtiketi: 'Yakalanan tebligatlar',
+    ),
   KilavuzMaddesi(
     'UYAP\'tan dosya ve duruşma çekme',
     'Dosyalar ekranındaki banka simgesine basın. UYAP Avukat Portalı\'na '
