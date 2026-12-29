@@ -11,6 +11,7 @@ import '../esitleme/giris.dart';
 import '../esitleme/google_hata.dart';
 import '../models.dart';
 import '../store.dart';
+import '../surum.dart';
 import '../tercihler.dart';
 import 'yakala.dart';
 
@@ -35,9 +36,9 @@ class TebligatTakipci extends ChangeNotifier {
   /// Yeni açılan kayıtlar için (bildirim göstermek üzere).
   void Function(List<Is>)? yeniKayitlar;
 
-  bool get epostaDestekli => GoogleIzin.gmail.destekleniyor;
+  bool get epostaDestekli => !playSurumu && GoogleIzin.gmail.destekleniyor;
   bool get smsDestekli =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !playSurumu && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   bool get epostaBagli => _gmail != null;
 
   Future<void> baslat(Depo depo) async {

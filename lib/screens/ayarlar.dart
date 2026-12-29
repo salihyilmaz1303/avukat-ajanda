@@ -8,6 +8,7 @@ import '../esitleme/esitleyici.dart';
 import '../guncelleme.dart';
 import '../ortak.dart';
 import '../oto_yedek.dart';
+import '../surum.dart';
 import '../tarih.dart';
 import '../tema.dart';
 import 'ayar_bolumleri.dart';
@@ -307,6 +308,13 @@ class _GuncellemeAyariState extends State<_GuncellemeAyari> {
 
   @override
   Widget build(BuildContext context) {
+    if (playSurumu) {
+      return ListTile(
+        leading: const Icon(Icons.system_update_outlined),
+        title: const Text('Güncellemeler Google Play\'den gelir'),
+        subtitle: surum.isEmpty ? null : Text('Kurulu sürüm: $surum'),
+      );
+    }
     return ListTile(
       leading: const Icon(Icons.system_update_outlined),
       title: const Text('Güncellemeleri denetle'),

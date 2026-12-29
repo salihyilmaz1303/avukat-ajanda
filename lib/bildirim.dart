@@ -54,7 +54,7 @@ class Bildirimler {
       tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
       await _eklenti.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('@drawable/ic_bildirim'),
           windows: WindowsInitializationSettings(
             appName: 'Avukat Ajanda',
             appUserModelId: 'AvukatAjanda.App',

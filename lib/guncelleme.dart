@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'animasyon.dart';
+import 'surum.dart';
 
 /// GitHub sürümlerinden güncelleme denetimi ve kurulumu.
 class Guncelleme {
@@ -17,7 +18,7 @@ class Guncelleme {
   static const _atlananAnahtar = 'guncelleme_atlanan';
 
   static bool get android =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !playSurumu && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   static bool get windows =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
   static bool get destekleniyor =>

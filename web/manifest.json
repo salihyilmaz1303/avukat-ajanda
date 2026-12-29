@@ -1,6 +1,6 @@
 {
-    "name": "avukat_takip",
-    "short_name": "avukat_takip",
+    "name": "Avukat Ajanda",
+    "short_name": "Avukat Ajanda",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

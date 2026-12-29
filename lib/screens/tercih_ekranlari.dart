@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../animasyon.dart';
 import '../ortak.dart';
+import '../surum.dart';
 import '../tema.dart';
 import '../tercihler.dart';
 
@@ -350,6 +352,27 @@ class HakkindaEkrani extends StatelessWidget {
             'Verileriniz cihazınızda ve isterseniz kendi Google Drive '
             'hesabınızda saklanır; başka bir sunucuya gönderilmez.',
             style: TextStyle(height: 1.4, color: Colors.black54),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Avukat Ajanda bağımsız bir uygulamadır; UYAP, UETS, PTT, Adalet '
+            'Bakanlığı veya başka bir kamu kurumunun resmî uygulaması değildir '
+            've bu kurumları temsil etmez. Bilgiler sizin giriş yaptığınız '
+            'resmî sitelerden (avukatbeta.uyap.gov.tr, ptt.etebligat.gov.tr) '
+            've herkese açık karar arama sitelerinden alınır.',
+            style: TextStyle(height: 1.4, color: Colors.black54),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => launchUrl(
+                Uri.parse(gizlilikAdresi),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.privacy_tip_outlined),
+              label: const Text('Gizlilik politikası'),
+            ),
           ),
         ],
       ),

@@ -1,6 +1,8 @@
 // Uygulama içi kullanım kılavuzu ve "Adalet Terazisi" yardımcısının
 // internetsiz cevap motoru (anahtar kelime eşleştirme).
 
+import 'surum.dart';
+
 class KilavuzMaddesi {
   final String baslik;
   final String metin;
@@ -178,27 +180,28 @@ const kilavuz = <KilavuzMaddesi>[
     hedef: 'dosyalar',
     hedefEtiketi: 'Dosyalara git',
   ),
-  KilavuzMaddesi(
-    'E-posta ve SMS\'ten otomatik tebligat yakalama',
-    'Ayarlar → UETS bölümünden Gmail\'i bağlayın ve/veya SMS takibini açın. '
-        'UETS\'den "adınıza tebligat ulaştı" bildirimi geldiğinde uygulama '
-        'kendiliğinden "UETS tebligatı geldi" kaydı açar ve tebliğ tarihini '
-        'hesaplar. Aynı tebligat hem e-posta hem SMS ile gelirse tek kayıt '
-        'olur. Hatalı kayıtları "Otomatik yakalanan tebligatlar" ekranından '
-        'silebilirsiniz. Kontrol uygulama açıkken birkaç dakikada bir yapılır.',
-    [
-      'e-posta',
-      'eposta',
-      'mail',
-      'gmail',
-      'sms',
-      'mesaj',
-      'otomatik',
-      'yakala',
-    ],
-    hedef: 'otomatik',
-    hedefEtiketi: 'Yakalanan tebligatlar',
-  ),
+  if (!playSurumu)
+    KilavuzMaddesi(
+      'E-posta ve SMS\'ten otomatik tebligat yakalama',
+      'Ayarlar → UETS bölümünden Gmail\'i bağlayın ve/veya SMS takibini açın. '
+          'UETS\'den "adınıza tebligat ulaştı" bildirimi geldiğinde uygulama '
+          'kendiliğinden "UETS tebligatı geldi" kaydı açar ve tebliğ tarihini '
+          'hesaplar. Aynı tebligat hem e-posta hem SMS ile gelirse tek kayıt '
+          'olur. Hatalı kayıtları "Otomatik yakalanan tebligatlar" ekranından '
+          'silebilirsiniz. Kontrol uygulama açıkken birkaç dakikada bir yapılır.',
+      [
+        'e-posta',
+        'eposta',
+        'mail',
+        'gmail',
+        'sms',
+        'mesaj',
+        'otomatik',
+        'yakala',
+      ],
+      hedef: 'otomatik',
+      hedefEtiketi: 'Yakalanan tebligatlar',
+    ),
   KilavuzMaddesi(
     'UYAP\'tan dosya ve duruşma çekme',
     'Dosyalar ekranındaki banka simgesine basın. UYAP Avukat Portalı\'na '
@@ -275,9 +278,12 @@ const kilavuz = <KilavuzMaddesi>[
   ),
   KilavuzMaddesi(
     'Güncelleme',
-    'Uygulama her açılışta yeni sürüm olup olmadığına bakar. "Güncelle" '
-        'derseniz kendini günceller; "Bu sürümü atla" ile sorunlu bir sürümü '
-        'atlayabilirsiniz. Verileriniz güncellemeden etkilenmez.',
+    playSurumu
+        ? 'Güncellemeler Google Play\'den gelir. Verileriniz güncellemeden '
+              'etkilenmez.'
+        : 'Uygulama her açılışta yeni sürüm olup olmadığına bakar. "Güncelle" '
+              'derseniz kendini günceller; "Bu sürümü atla" ile sorunlu bir '
+              'sürümü atlayabilirsiniz. Verileriniz güncellemeden etkilenmez.',
     ['güncelle', 'sürüm', 'versiyon', 'yeni sürüm', 'kur'],
   ),
   KilavuzMaddesi(
