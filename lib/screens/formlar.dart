@@ -818,6 +818,10 @@ class _IsFormuState extends State<IsFormu> {
     hedef
       ..baslik = baslik.text.trim()
       ..dosyaId = i.dosyaId
+      ..tarihKaynagi = eTebligat && i.uetsTarihi != null
+          ? 'elle'
+          : hedef.tarihKaynagi
+      ..tarihNotu = null
       ..tebligTarihi = i.tebligTarihi
       ..uetsTarihi = eTebligat ? i.uetsTarihi : null
       ..sureMiktar = int.tryParse(miktar.text)
@@ -855,6 +859,11 @@ class _IsFormuState extends State<IsFormu> {
           ),
       ],
       alanlar: [
+        if (i.tarihNotu != null)
+          Text(
+            i.tarihNotu!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         TextFormField(
           controller: baslik,
           decoration: kutu('Başlık *', ipucu: 'Örn. Cevap dilekçesi'),

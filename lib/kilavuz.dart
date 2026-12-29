@@ -126,8 +126,8 @@ const kilavuz = <KilavuzMaddesi>[
     'UETS\'den tebligat çekme',
     'Yapılacaklar ekranındaki bulut simgesine basın; UETS uygulamanın içinde '
         '(telefonda ve bilgisayarda) açılır. e-Devlet, e-imza veya mobil imza '
-        'ile girin ve "Tebligatları çek"e basın. Uygulama tebligat listesini '
-        'okur, açtığınız ya da indirdiğiniz tebligat ve üst yazı PDF\'lerini '
+        'ile girin ve "Açılmamışları çek"e (ya da "Tümünü çek"e) basın. '
+        'Uygulama tebligat listesini okur, açtığınız ya da indirdiğiniz tebligat ve üst yazı PDF\'lerini '
         '"Tebligatlarım"a kaydeder, esas numarasından dosyayı bulur, '
         'tebligattaki süreyi (ör. "2 hafta içinde") okuyup son günü '
         'tebliğ tarihinden (UETS\'ye ulaşma + 5 gün) hesaplar. Süreyi '
@@ -202,9 +202,10 @@ const kilavuz = <KilavuzMaddesi>[
   KilavuzMaddesi(
     'UYAP\'tan dosya ve duruşma çekme',
     'Dosyalar ekranındaki banka simgesine basın. UYAP Avukat Portalı\'na '
-        'e-imza veya mobil imza ile girin; "Dosya Sorgulama" ya da "Duruşma '
-        'Sorgulama" listesini açıp "Dosyaları çek"e basın. Uygulamada olmayan '
-        'dosyaları ve yeni duruşmaları tek tıkla eklersiniz.',
+        'e-imza veya mobil imza ile girip "Dosyaları çek"e basın: bütün '
+        'dosyalarınızı kaydedebilir, evraklarıyla birlikte çekebilir ya da '
+        'yalnız UYAP\'ta açtığınız dosyanın evraklarını indirebilirsiniz. '
+        'Sonunda alınamayan bir şey varsa listesi gösterilir.',
     ['uyap', 'portal', 'dosya çek', 'duruşma çek', 'e-imza', 'aktar'],
     hedef: 'uyap',
     hedefEtiketi: 'UYAP\'ı aç',

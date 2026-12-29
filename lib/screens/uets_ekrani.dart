@@ -15,8 +15,10 @@ import '../tarih.dart';
 import '../models.dart';
 import '../store.dart';
 import '../tebligat/uets_belge.dart';
+import '../tebligat/uets_tarih.dart';
 import '../uyap.dart';
 import '../uyap_evrak.dart';
+import '../uyap_servis.dart';
 import '../tercihler.dart';
 import '../uets.dart';
 import 'formlar.dart';
@@ -155,6 +157,96 @@ const _yakalamaBetigi = r'''
 })();
 ''';
 
+/// UETS sayfasının kendi servisinden gelen tebligat listesini dinler (gerçek
+/// ulaşma tarihi buradadır) ve belgeyi aynı oturumla indirebilmek için
+/// isteğin yetki başlığını yalnız sayfanın içinde tutar.
+const _uetsDinleBetigi = r'''
+(function () {
+  if (window.__ajandaUets) return;
+  var d = window.__ajandaUets = {kok: '', baslik: {}};
+  function bizim(u) {
+    try { var a = new URL(u, location.href); return /(^|\.)etebligat\.gov\.tr$/.test(a.hostname) && /\/messages(\/|\?|$)/.test(a.pathname + a.search) ? a : null; } catch (e) { return null; }
+  }
+  function cevap(u, m) {
+    var a = bizim(u);
+    if (!a || !m || m.length > 5000000) return;
+    d.kok = a.origin + a.pathname.replace(/\/messages.*$/, '/messages');
+    var c = m.trim().charAt(0);
+    if ((c === '{' || c === '[') && window.AjandaVeri) AjandaVeri.postMessage(m);
+  }
+  var ac = XMLHttpRequest.prototype.open, yolla = XMLHttpRequest.prototype.send, bas = XMLHttpRequest.prototype.setRequestHeader;
+  XMLHttpRequest.prototype.open = function (y, u) { this.__ajandaU = String(u); return ac.apply(this, arguments); };
+  XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
+    if (bizim(this.__ajandaU) && /^authorization$|token/i.test(k)) d.baslik[k] = v;
+    return bas.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.send = function () {
+    var x = this;
+    this.addEventListener('load', function () {
+      try {
+        if (x.responseType === '' || x.responseType === 'text') cevap(x.__ajandaU, x.responseText);
+        else if (x.responseType === 'json') cevap(x.__ajandaU, JSON.stringify(x.response));
+      } catch (e) {}
+    });
+    return yolla.apply(this, arguments);
+  };
+  var f = window.fetch;
+  d.fetch = f;
+  window.fetch = function (i, o) {
+    var u = String((i && i.url) || i);
+    if (bizim(u)) {
+      try { new Headers((o && o.headers) || (i && i.headers) || {}).forEach(function (v, k) { if (/^authorization$|token/i.test(k)) d.baslik[k] = v; }); } catch (e) {}
+    }
+    return f.apply(this, arguments).then(function (y) {
+      if (bizim(u) && /json/.test(y.headers.get('content-type') || '')) y.clone().text().then(function (m) { cevap(u, m); }).catch(function () {});
+      return y;
+    });
+  };
+})();
+''';
+
+/// Tebligatın belgelerini UETS servisinden indirir: önce paketin tamamı,
+/// olmazsa parçalar. Sonuç: [{ad, b64}].
+const _uetsIndirBetigi = r'''
+var d = window.__ajandaUets;
+if (!d || !d.kok) return '[]';
+var f = d.fetch.bind(window);
+async function al(yol) {
+  var y = await f(d.kok + '/' + encodeURIComponent(id) + yol, {headers: d.baslik, credentials: Object.keys(d.baslik).length ? 'same-origin' : 'include'});
+  return y.ok ? y : null;
+}
+async function belge(y, ad) {
+  var t = (y.headers.get('content-type') || '').toLowerCase();
+  if (/html|json/.test(t)) return null;
+  var b = await y.blob();
+  if (b.size < 200 || b.size > 25000000) return null;
+  var m = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(y.headers.get('content-disposition') || '');
+  return await new Promise(function (ok) {
+    var r = new FileReader();
+    r.onload = function () { var s = String(r.result || ''); ok({ad: ad || (m ? m[1] : ''), b64: s.substring(s.indexOf(',') + 1)}); };
+    r.onerror = function () { ok(null); };
+    r.readAsDataURL(b);
+  });
+}
+var l = [];
+try { var y = await al('/_download'); if (y) { var b = await belge(y, ''); if (b) l.push(b); } } catch (e) {}
+if (!l.length) {
+  try {
+    var p = await al('/parts');
+    var j = p ? await p.json() : [];
+    if (!Array.isArray(j)) j = j.data || j.content || j.parts || [];
+    for (var i = 0; i < j.length && i < 40; i++) {
+      var pid = j[i].id || j[i].partId;
+      if (!pid) continue;
+      var c = await al('/parts/' + encodeURIComponent(pid) + '/_download');
+      var g = c ? await belge(c, j[i].name || j[i].fileName || j[i].filename || '') : null;
+      if (g) l.push(g);
+    }
+  } catch (e) {}
+}
+return JSON.stringify(l);
+''';
+
 /// Sayfa metni ve belge bağlantıları.
 const _okumaBetigi = r'''
 var bag = [];
@@ -207,7 +299,17 @@ document.querySelectorAll(secici).forEach(function (r) {
   var k = (String(r.getAttribute('class') || '') + ' ' + t).toLowerCase();
   var okunmamis = kalin || /unread|okunmam|okunmad|not-read|yeni tebligat|\bnew\b/.test(k);
   if (/\bokundu\b|okunmuş|okunan/.test(t.toLowerCase()) && !/okunmad|okunmam/.test(t.toLowerCase())) okunmamis = false;
-  sonuc.push({metin: t, okunmamis: okunmamis});
+  // "Gönderim Tarihi: 14.12.2026 · Okunma Tarihi: …" gibi başlıklı metin
+  var tablo = r.closest('table, [role=table], [role=grid]');
+  var bas = tablo ? tablo.querySelectorAll('thead th, [role=columnheader]') : [];
+  var huc = r.querySelectorAll(':scope > td, :scope > [role=cell], :scope > [role=gridcell]');
+  var e = t;
+  if (bas.length && bas.length === huc.length) {
+    e = Array.from(huc).map(function (h, i) {
+      return ((bas[i].innerText || '').trim() + ': ' + (h.innerText || '')).replace(/\s+/g, ' ').trim();
+    }).join(' · ');
+  }
+  sonuc.push({metin: t, okunmamis: okunmamis, etiketli: e});
 });
 return JSON.stringify(sonuc);
 ''';
@@ -278,110 +380,6 @@ for (var i = 0; i < adaylar.length; i++) {
 return false;
 ''';
 
-/// UYAP evrak listesindeki öğeleri işaretler, adlarını döner.
-const _evrakListesiBetigi = r'''
-var tehlike = /sil|delete|kaldır|çıkış|cikis|logout|gönder|imzala|onayla/i;
-var sec = '[role=treeitem], .jstree-anchor, .dx-treeview-item, .evrak, .evrak-item, tbody tr, li > a, .list-group-item';
-var ad = [];
-var gor = {};
-document.querySelectorAll(sec).forEach(function (e) {
-  if (e.closest('thead, nav, header, .navbar, .menu, .sidebar')) return;
-  var t = (e.innerText || '').replace(/\s+/g, ' ').trim();
-  if (t.length < 3 || t.length > 220 || gor[t] || tehlike.test(t)) return;
-  if (e.querySelector('[role=treeitem], .jstree-anchor') && e.getAttribute('role') !== 'treeitem') return;
-  var k = t.toLowerCase();
-  var evrakMi = /\d{1,2}[./-]\d{1,2}[./-]\d{4}/.test(k) || /dilekçe|dilekce|zabt|zapt|tutanak|karar|rapor|tebligat|müzekkere|muzekkere|yazı|yazi|evrak|tensip|bilirkişi|makbuz|\.pdf|\.udf|\.tif/.test(k);
-  if (!evrakMi) return;
-  gor[t] = 1;
-  e.setAttribute('data-ajanda-evrak', String(ad.length));
-  ad.push(t);
-});
-return JSON.stringify(ad.slice(0, 200));
-''';
-
-const _evrakAcBetigi = r'''
-var e = document.querySelector('[data-ajanda-evrak="' + sira + '"]');
-if (!e) return false;
-e.scrollIntoView({block: 'center'});
-var a = e.querySelector('a, .jstree-anchor') || e;
-a.click();
-try { a.dispatchEvent(new MouseEvent('dblclick', {bubbles: true})); } catch (x) {}
-return true;
-''';
-
-/// UYAP dosya sorgu formunu adım adım doldurur.
-const _sorguFormuBetigi = r'''
-function kucuk(s) { return (s || '').replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase().replace(/\s+/g, ' ').trim(); }
-function degistir(el, v) {
-  el.value = v;
-  el.dispatchEvent(new Event('input', {bubbles: true}));
-  el.dispatchEvent(new Event('change', {bubbles: true}));
-}
-function etiket(el) {
-  var t = (el.getAttribute('placeholder') || '') + ' ' + (el.getAttribute('name') || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('aria-label') || '');
-  if (el.id) { var l = document.querySelector('label[for="' + el.id + '"]'); if (l) t += ' ' + l.innerText; }
-  var p = el.closest('div, td, .form-group'); if (p) { var l2 = p.querySelector('label'); if (l2) t += ' ' + l2.innerText; }
-  return kucuk(t);
-}
-var secimler = Array.from(document.querySelectorAll('select')).filter(function (s) { return s.offsetParent !== null; });
-if (adim === 'yargi') {
-  for (var i = 0; i < secimler.length; i++) {
-    var o = Array.from(secimler[i].options).find(function (x) { return kucuk(x.text).indexOf(yargi) === 0 || kucuk(x.text) === yargi; });
-    if (o) { degistir(secimler[i], o.value); return 'ok'; }
-  }
-  return 'yok';
-}
-if (adim === 'mahkeme') {
-  var hedef = kucuk(mahkeme).replace(/mahkemesi|müdürlüğü|dairesi/g, '').split(' ').filter(function (x) { return x.length > 1; });
-  var enIyi = null, puan = 0;
-  secimler.forEach(function (s) {
-    Array.from(s.options).forEach(function (o) {
-      var t = kucuk(o.text);
-      var p = 0;
-      hedef.forEach(function (h) { if (t.indexOf(h) >= 0) p++; });
-      var oran = hedef.length ? p / hedef.length : 0;
-      if (oran > puan) { puan = oran; enIyi = [s, o]; }
-    });
-  });
-  if (enIyi && puan >= 0.6) { degistir(enIyi[0], enIyi[1].value); return 'ok'; }
-  return 'yok';
-}
-if (adim === 'esas') {
-  var girdiler = Array.from(document.querySelectorAll('input[type=text], input[type=number], input:not([type])')).filter(function (s) { return s.offsetParent !== null; });
-  var yilK = null, siraK = null, esasK = null;
-  girdiler.forEach(function (g) {
-    var e = etiket(g);
-    if (!yilK && /yıl|yil|year/.test(e)) yilK = g;
-    else if (!siraK && /sıra|sira|numara|no\b|number/.test(e)) siraK = g;
-    else if (!esasK && /esas/.test(e)) esasK = g;
-  });
-  if (yilK && siraK) { degistir(yilK, String(yil)); degistir(siraK, String(sira)); return 'ok'; }
-  if (esasK) { degistir(esasK, yil + '/' + sira); return 'ok'; }
-  return 'yok';
-}
-if (adim === 'sorgula') {
-  var d = Array.from(document.querySelectorAll('button, input[type=submit], input[type=button], a')).find(function (b) {
-    var t = kucuk(b.innerText || b.value || '');
-    return t === 'sorgula' || t === 'ara' || t.indexOf('sorgula') === 0;
-  });
-  if (d) { d.click(); return 'ok'; }
-  return 'yok';
-}
-if (adim === 'sonuc') {
-  var re = new RegExp('\\b' + yil + '\\s*/\\s*0*' + sira + '\\b');
-  var satir = Array.from(document.querySelectorAll('tbody tr, [role=row], .list-group-item')).find(function (r) { return re.test(r.innerText || ''); });
-  if (!satir) return 'yok';
-  var a = Array.from(satir.querySelectorAll('a, button, [role=button]')).find(function (x) {
-    var t = kucuk((x.innerText || '') + ' ' + (x.title || ''));
-    return /görüntüle|goruntule|aç|detay|incele|dosya/.test(t) && !/sil|kaldır/.test(t);
-  });
-  (a || satir.querySelector('td') || satir).click();
-  try { satir.dispatchEvent(new MouseEvent('dblclick', {bubbles: true})); } catch (x) {}
-  return 'ok';
-}
-return 'yok';
-''';
-
 /// Liste menüsüne tıklar (bulursa true).
 const _menuBetigi = r'''
 var adaylar = document.querySelectorAll('a, button, [role=menuitem], [role=tab], li, span');
@@ -415,6 +413,7 @@ class _UetsEkraniState extends State<UetsEkrani> {
   String? _kurulumHatasi;
   TebligatToplayici? _toplayici;
   EvrakToplayici? _evrak;
+  final _mesajlar = <String, UetsMesaj>{};
   int _yakalanan = 0;
 
   @override
@@ -462,19 +461,28 @@ class _UetsEkraniState extends State<UetsEkrani> {
       _toplayici = TebligatToplayici(context.depo);
     }
     if (widget.p.evrakYakala) _evrak = EvrakToplayici(context.depo);
-    if (widget.p.belgeYakala || widget.p.evrakYakala) {
-      unawaited(_belgeYakalamayiKur(w));
+    unawaited(_ac(w));
+  }
+
+  /// Dinleyiciler ilk sayfadan önce kurulmalı; sayfa ondan sonra açılır.
+  Future<void> _ac(WebViewController w) async {
+    try {
+      if (widget.p.evrakYakala) {
+        await w.addUserScript(const WebViewUserScript(source: uyapDinleBetigi));
+      } else if (widget.p.belgeYakala) {
+        await _belgeYakalamayiKur(w);
+      }
+    } catch (_) {}
+    try {
+      await w.loadRequest(Uri.parse(widget.p.adres()));
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _yukleniyor = false;
+          _hata = '$e';
+        });
+      }
     }
-    unawaited(
-      w.loadRequest(Uri.parse(widget.p.adres())).catchError((Object e) {
-        if (mounted) {
-          setState(() {
-            _yukleniyor = false;
-            _hata = '$e';
-          });
-        }
-      }),
-    );
   }
 
   Future<void> _belgeYakalamayiKur(WebViewController w) async {
@@ -490,8 +498,31 @@ class _UetsEkraniState extends State<UetsEkrani> {
       );
     } catch (_) {}
     try {
-      await w.addUserScript(const WebViewUserScript(source: _yakalamaBetigi));
+      await w.addJavaScriptChannel(
+        'AjandaVeri',
+        onMessageReceived: (m) {
+          try {
+            for (final x in uetsMesajlari(jsonDecode(m.message))) {
+              final eski = _mesajlar[x.id];
+              // Ayrıntı cevabında tarih yoksa listedeki korunur
+              _mesajlar[x.id] = eski == null
+                  ? x
+                  : UetsMesaj(
+                      x.id,
+                      x.metin.length > eski.metin.length ? x.metin : eski.metin,
+                      x.ulasma ?? eski.ulasma,
+                      x.okundu ?? eski.okundu,
+                    );
+            }
+          } catch (_) {}
+        },
+      );
     } catch (_) {}
+    for (final b in const [_uetsDinleBetigi, _yakalamaBetigi]) {
+      try {
+        await w.addUserScript(WebViewUserScript(source: b));
+      } catch (_) {}
+    }
     try {
       await w.setDownloadDelegate(
         WebViewDownloadDelegate(
@@ -550,9 +581,18 @@ class _UetsEkraniState extends State<UetsEkrani> {
   Future<void> _kancaTak() async {
     final w = _w;
     if (w == null || !(widget.p.belgeYakala || widget.p.evrakYakala)) return;
-    try {
-      await w.runJavaScript(_yakalamaBetigi);
-    } catch (_) {}
+    for (final b in [
+      if (widget.p.evrakYakala)
+        uyapDinleBetigi
+      else ...[
+        _uetsDinleBetigi,
+        _yakalamaBetigi,
+      ],
+    ]) {
+      try {
+        await w.runJavaScript(b);
+      } catch (_) {}
+    }
   }
 
   Future<bool> _bagIndir(String adres, String ad) async {
@@ -572,14 +612,6 @@ class _UetsEkraniState extends State<UetsEkrani> {
   }
 
   Future<bool> _belge(Uint8List veri, String ad) async {
-    final e = _evrak;
-    if (e != null) {
-      final b = await e.belgeGeldi(veri, ad);
-      if (b == null || !mounted) return false;
-      setState(() => _yakalanan++);
-      _durum('$_yakalanan evrak kaydedildi: ${b.ad}');
-      return true;
-    }
     final t = _toplayici;
     if (t == null) return false;
     final b = await t.belgeGeldi(veri, ad);
@@ -625,46 +657,13 @@ class _UetsEkraniState extends State<UetsEkrani> {
     return {'metin': metin, 'baglantilar': const []};
   }
 
-  /// "Tebligatları çek": UETS'de seçenek sorar.
+  /// "Diğer": UETS'de öbür seçenekleri sorar.
   Future<void> _cekSecimi() async {
     if (widget.p.evrakYakala) return _uyapSecimi();
     if (!widget.p.belgeYakala) return _cek();
     final secim = await showModalBottomSheet<String>(
       context: context,
-      builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ListTile(
-              title: Text(
-                'Hangi tebligatlar çekilsin?',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                'Uygulama tebligatları sırayla açar, üst yazı ve evrakı '
-                'indirip Tebligatlarım\'a ekler, süreleri atar.',
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.mark_email_unread_outlined),
-              title: const Text('Okunmamış tebligatlar'),
-              onTap: () => Navigator.pop(c, 'okunmamis'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.all_inbox_outlined),
-              title: const Text('Tüm tebligatlar'),
-              subtitle: const Text('Daha önce çekilenler tekrar eklenmez'),
-              onTap: () => Navigator.pop(c, 'tum'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.list_alt),
-              title: const Text('Yalnız listeyi oku'),
-              subtitle: const Text('Tebligatları açmadan tarihleri al'),
-              onTap: () => Navigator.pop(c, 'liste'),
-            ),
-          ],
-        ),
-      ),
+      builder: (c) => const UetsSecenekleri(),
     );
     if (secim == null || !mounted) return;
     if (secim == 'liste') return _cek();
@@ -680,26 +679,38 @@ class _UetsEkraniState extends State<UetsEkrani> {
           children: [
             ListTile(
               leading: const Icon(Icons.travel_explore),
-              title: const Text('Vekili olduğum tüm dosyaları çek'),
+              title: const Text('Tüm dosyalarımı kaydet'),
               subtitle: const Text(
-                'UYAP\'taki dosyalarınızı tek tek açar, uygulamada yoksa '
-                'oluşturur, tüm evrakları Belgeler sekmesine ekler',
+                'Açık ve kapalı bütün dosyalar ile duruşmalar; evraklar '
+                'indirilmez, kısa sürer. Kapalılar Arşiv\'e eklenir. Savcılık '
+                'dosyaları bu listede yoktur.',
               ),
               onTap: () => Navigator.pop(c, 'tum'),
             ),
             ListTile(
-              leading: const Icon(Icons.auto_mode),
-              title: const Text('Uygulamadaki dosyalarımı sorgula'),
+              leading: const Icon(Icons.cloud_download_outlined),
+              title: const Text('Tüm dosyaları ve evraklarını çek'),
               subtitle: const Text(
-                'Her dosyayı yargı türü, mahkeme ve esas no ile bulur, '
-                'Evraklar\'daki belgeleri dosyanın Belgeler sekmesine ekler',
+                'Önce bütün dosyalar kaydedilir, sonra evraklar iner. Uzun '
+                'sürer; durdurursanız sonra kaldığı yerden devam eder.',
+              ),
+              onTap: () => Navigator.pop(c, 'evrakli'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.auto_mode),
+              title: const Text('Uygulamadaki dosyalarımın evraklarını çek'),
+              subtitle: const Text(
+                'Yeni dosya eklemez; arşivde olmayan dosyaların yeni '
+                'evraklarını indirir',
               ),
               onTap: () => Navigator.pop(c, 'oto'),
             ),
             ListTile(
               leading: const Icon(Icons.folder_open_outlined),
               title: const Text('Açık dosyanın evraklarını çek'),
-              subtitle: const Text('UYAP\'ta açtığınız dosyanın evrakları'),
+              subtitle: const Text(
+                'UYAP\'ta en son açtığınız dosyanın evrakları',
+              ),
               onTap: () => Navigator.pop(c, 'acik'),
             ),
             ListTile(
@@ -716,32 +727,34 @@ class _UetsEkraniState extends State<UetsEkrani> {
       case 'liste':
         return _cek();
       case 'acik':
-        return _calistir(() async {
-          final d = await _acikDosya();
-          if (d != null) await _evraklariCek(d);
-        });
+        return _calistir(_acikDosyaEvraklari);
       case 'oto':
-        return _calistir(_otoSorgu);
+        return _calistir(() => _dosyalariCek(evrak: true, yalnizMevcut: true));
       case 'tum':
-        return _calistir(_tumDosyalar);
+        return _calistir(() => _dosyalariCek(evrak: false));
+      case 'evrakli':
+        return _calistir(() => _dosyalariCek(evrak: true));
     }
   }
 
+  /// UYAP işini çalıştırır; sonunda ne alındığını ve ne eksik kaldığını
+  /// açıkça gösterir.
   Future<void> _calistir(Future<void> Function() is_) async {
     if (_calisiyor) return;
-    final once = _yakalanan;
+    _rapor.clear();
+    _eksik.clear();
     setState(() {
       _calisiyor = true;
       _iptal = false;
       _ilerleme = 'Başlıyor…';
     });
-    String? hata;
     try {
       await is_();
+    } on UyapIptal {
+      _rapor.add('İşlem durduruldu. O ana kadar gelenler kaydedildi.');
     } catch (e) {
-      hata = '$e';
+      _rapor.add('$e');
     } finally {
-      _evrak?.dosyaId = null;
       if (mounted) {
         setState(() {
           _calisiyor = false;
@@ -750,46 +763,101 @@ class _UetsEkraniState extends State<UetsEkrani> {
       }
     }
     if (!mounted) return;
-    final n = _yakalanan - once;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        persist: false,
-        duration: const Duration(seconds: 5),
-        content: Text(
-          hata != null
-              ? 'İşlem yarıda kaldı: $hata'
-              : n > 0
-              ? '$n evrak ilgili dosyaların Belgeler sekmesine eklendi.'
-              : (_sonUyari ??
-                    'Yeni evrak bulunamadı. Evraklar listesinin açık olduğu '
-                        'sayfada "Açık dosyanın evraklarını çek"i deneyin; '
-                        'olmazsa sayfa metnini bana gönderin.'),
-        ),
-        action: SnackBarAction(
-          label: 'Sayfa metni',
-          onPressed: () async {
-            final v = await _oku();
-            if (mounted) metniKopyala(context, '${v['metin']}');
-          },
-        ),
+    final metin = [
+      ..._rapor,
+      if (_eksik.isNotEmpty) ...[
+        '',
+        'Alınamayanlar (${_eksik.length}):',
+        for (final e in _eksik.take(30)) '• $e',
+        if (_eksik.length > 30) '… ve ${_eksik.length - 30} tane daha',
+        'Aynı düğmeye yeniden basarsanız yalnız eksikler indirilir.',
+      ],
+    ].join('\n');
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(_eksik.isEmpty ? 'UYAP sonucu' : 'Eksik kalanlar var'),
+        content: SingleChildScrollView(child: SelectableText(metin)),
+        actions: [
+          if (_eksik.isNotEmpty)
+            TextButton(
+              onPressed: () =>
+                  metniKopyala(context, [..._rapor, ..._eksik].join('\n')),
+              child: const Text('Kopyala'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Tamam'),
+          ),
+        ],
       ),
     );
-    _sonUyari = null;
   }
 
-  String? _sonUyari;
+  final _rapor = <String>[];
+  final _eksik = <String>[];
 
-  /// UYAP'ta açık olan dosyayı uygulamadaki dosyayla eşleştirir.
-  Future<Dosya?> _acikDosya() async {
-    final v = await _oku();
+  UyapServisi get _servis =>
+      UyapServisi(_uyapIstek, iptal: () => _iptal || !mounted);
+
+  Future<UyapYanit> _uyapIstek(String yol, Map<String, Object?>? govde) async {
+    try {
+      final adres = Uri.tryParse(await _w!.currentUrl() ?? '');
+      if (adres == null || !adres.host.endsWith('uyap.gov.tr')) {
+        return const UyapYanit(401, '', '');
+      }
+      final r = await _w!.callAsyncJavaScript(
+        uyapIstekBetigi,
+        arguments: {
+          'yol': yol,
+          'govde': govde == null ? null : jsonEncode(govde),
+        },
+        timeout: const Duration(seconds: 90),
+      );
+      final j = jsonDecode('$r') as Map;
+      final b = '${j['b64'] ?? ''}';
+      return UyapYanit(
+        (j['durum'] as num).toInt(),
+        '${j['tur']}',
+        '${j['metin']}',
+        veri: b.isEmpty ? null : base64Decode(b),
+      );
+    } catch (e) {
+      return UyapYanit(0, '', '$e');
+    }
+  }
+
+  Future<void> _acikDosyaEvraklari() async {
+    Map j = const {};
+    try {
+      j = jsonDecode(
+        '${await _w!.callAsyncJavaScript(uyapAcikDosyaBetigi)}',
+      ) as Map;
+    } catch (_) {}
+    final id = '${j['dosyaId'] ?? ''}';
+    if (id.isEmpty) {
+      throw const UyapHata(
+        'Açık dosya bulunamadı. UYAP\'ta Dosya Sorgulama\'dan dosyayı '
+        'görüntüleyip bu düğmeye yeniden basın.',
+      );
+    }
+    if (!mounted) return;
+    final k = UyapKayit.oku(j, yargi: int.tryParse('${j['birimTuru3']}'));
+    Dosya? d;
+    if (k != null) {
+      d = dosyaEslestir(k.esasNo, k.mahkeme, context.depo.dosyalar);
+    }
+    d ??= await _dosyaSor(k);
+    if (d == null) throw UyapIptal();
+    await _evraklariCek(_servis, d, id);
+  }
+
+  /// Açık UYAP dosyasının uygulamadaki karşılığını sorar.
+  Future<Dosya?> _dosyaSor(UyapKayit? k) async {
     if (!mounted) return null;
     final depo = context.depo;
-    final l = uyapCozumle('${v['metin']}', depo.dosyalar);
-    final eslesen = l.where((u) => u.dosyaId != null).firstOrNull;
-    if (eslesen != null) return depo.dosya(eslesen.dosyaId);
     String? secili;
-    final ilk = l.firstOrNull;
-    final yeni = await showDialog<String>(
+    final secim = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Evraklar hangi dosyaya eklensin?'),
@@ -798,8 +866,7 @@ class _UetsEkraniState extends State<UetsEkrani> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (ilk != null)
-                Text('UYAP\'ta görünen: ${ilk.mahkeme} ${ilk.esasNo}'),
+              if (k != null) Text('UYAP\'ta açık: ${k.mahkeme} ${k.esasNo}'),
               bosluk,
               DosyaSecici(secili: null, degisti: (v) => secili = v),
             ],
@@ -810,7 +877,7 @@ class _UetsEkraniState extends State<UetsEkrani> {
             onPressed: () => Navigator.pop(c),
             child: const Text('Vazgeç'),
           ),
-          if (ilk != null)
+          if (k != null)
             TextButton(
               onPressed: () => Navigator.pop(c, 'yeni'),
               child: const Text('Yeni dosya olarak ekle'),
@@ -822,305 +889,142 @@ class _UetsEkraniState extends State<UetsEkrani> {
         ],
       ),
     );
-    if (yeni == 'yeni' && ilk != null) {
-      final d = Dosya(id: yeniId(), esasNo: ilk.esasNo, mahkeme: ilk.mahkeme);
-      depo.dosyaKaydet(d);
+    if (secim == 'yeni' && k != null) {
+      final d = uyapDosyasiKaydet(depo, k).dosya;
+      depo.degisti();
       return d;
     }
-    if (yeni == 'sec' && secili != null) return depo.dosya(secili);
-    return null;
+    return secim == 'sec' ? depo.dosya(secili) : null;
   }
 
-  /// Açık dosyanın Evraklar bölümündeki tüm belgeleri indirir.
-  Future<void> _evraklariCek(Dosya d) async {
-    final w = _w!;
-    final e = _evrak!;
-    e.dosyaId = d.id;
-    final baslik = context.depo.dosyaBasligi(d.id);
-    // Duruşmalar: dosya sayfasındaki ve "Duruşma" sekmesindeki saatli tarihler
-    _durum('$baslik: duruşmalar okunuyor…');
-    final bugun = gunBasi(DateTime.now());
-    final onceki = <DateTime>{};
-    void ekle(Iterable<DateTime> l) {
-      final depo = context.depo;
-      for (final t in l) {
-        if (t.isBefore(bugun.subtract(const Duration(days: 400)))) continue;
-        if (depo.dosyaDurusmalari(d.id).any((x) => x.tarih == t)) continue;
-        depo.durusmaKaydet(Durusma(id: yeniId(), dosyaId: d.id, tarih: t));
+  /// Dosyanın bütün evraklarını indirir; daha önce inenleri atlar.
+  Future<void> _evraklariCek(
+    UyapServisi s,
+    Dosya d,
+    String uyapId, {
+    String on = '',
+  }) async {
+    final t = _evrak!;
+    var yeni = 0, vardi = 0;
+    _durum('$on${d.baslik}: evrak listesi okunuyor…');
+    final l = await s.evraklar(uyapId);
+    for (var i = 0; i < l.length; i++) {
+      if (_iptal || !mounted) throw UyapIptal();
+      final e = l[i];
+      if (t.varMi(d.id, e.kaynakNo)) {
+        vardi++;
+        continue;
       }
-    }
-
-    // 1) Sayfada "duruşma" geçen satırlardaki saatli tarihler
-    final ilk = '${(await _oku())['metin']}';
-    if (!mounted) return;
-    onceki.addAll(saatliTarihler(ilk));
-    ekle(
-      saatliTarihler(
-        ilk
-            .split('\n')
-            .where(
-              (l) =>
-                  RegExp('duruşma|durusma', caseSensitive: false).hasMatch(l),
-            )
-            .join('\n'),
-      ),
-    );
-    // 2) "Duruşma" sekmesi açılınca yeni görünen saatli tarihler
-    try {
-      final r = await w.callAsyncJavaScript(
-        _menuBetigi,
-        arguments: {
-          'kelimeler': ['duruşmalar', 'duruşma bilgileri', 'duruşma'],
-        },
-      );
-      if (r == true) {
-        await _bekle(2000);
-        final ikinci = '${(await _oku())['metin']}';
-        if (!mounted) return;
-        ekle(saatliTarihler(ikinci).where((t) => !onceki.contains(t)));
-      }
-    } catch (_) {}
-    _durum('$baslik: Evraklar açılıyor…');
-    try {
-      await w.callAsyncJavaScript(
-        _menuBetigi,
-        arguments: {
-          'kelimeler': [
-            'evraklar',
-            'evrak',
-            'dosya evrakları',
-            'evrak listesi',
-          ],
-        },
-      );
-    } catch (_) {}
-    await _bekle(2500);
-    // Sayfadaki doğrudan bağlantılar
-    final v = await _oku();
-    for (final b in (v['baglantilar'] as List?) ?? const []) {
-      if (_iptal) return;
-      if (b is Map) await _bagIndir('${b['h']}', '${b['t'] ?? ''}');
-    }
-    List adlar = const [];
-    try {
-      adlar = jsonDecode(
-        '${await w.callAsyncJavaScript(_evrakListesiBetigi)}',
-      ) as List;
-    } catch (_) {}
-    for (var i = 0; i < adlar.length && !_iptal && mounted; i++) {
-      _durum('$baslik: evrak ${i + 1} / ${adlar.length}');
-      final adres = await w.currentUrl();
+      _durum('$on${d.baslik}: evrak ${i + 1} / ${l.length}');
       try {
-        await w.callAsyncJavaScript(_evrakAcBetigi, arguments: {'sira': i});
-      } catch (_) {}
-      await _bekle(1800);
-      try {
-        await w.callAsyncJavaScript(_belgeDugmeleriBetigi);
-      } catch (_) {}
-      final ic = await _oku();
-      for (final b in (ic['baglantilar'] as List?) ?? const []) {
-        if (b is Map) await _bagIndir('${b['h']}', '${adlar[i]}');
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 1500));
-      if (await w.currentUrl() != adres && adres != null) {
-        if (await w.canGoBack()) await w.goBack();
-        await _bekle(1500);
-      } else {
-        try {
-          await w.callAsyncJavaScript(_kapatBetigi);
-        } catch (_) {}
-      }
-      // Liste yeniden çizildiyse işaretleri tazele
-      try {
-        await w.callAsyncJavaScript(_evrakListesiBetigi);
-      } catch (_) {}
-    }
-  }
-
-  static const _esasDeseni = r'\d{4}\s*/\s*\d{1,7}';
-
-  /// Listede görünen dosyaları tek tek açıp evraklarını çeker.
-  Future<int> _listedekiDosyalar(Set<String> gorulen) async {
-    final w = _w!;
-    var n = 0;
-    for (var sayfa = 0; sayfa < 30 && !_iptal; sayfa++) {
-      final satirlar = await _satirlar(desen: _esasDeseni);
-      final listeAdresi = await w.currentUrl();
-      final yeni = satirlar.where((x) => !gorulen.contains(x.metin)).toList();
-      if (yeni.isEmpty) break;
-      for (final s in yeni) {
-        if (_iptal || !mounted) return n;
-        gorulen.add(s.metin);
-        final depo = context.depo;
-        final u = uyapCozumle(s.metin, depo.dosyalar).firstOrNull;
-        if (u == null) continue;
-        Dosya? d = depo.dosya(u.dosyaId);
-        if (d == null) {
-          d = Dosya(id: yeniId(), esasNo: u.esasNo, mahkeme: u.mahkeme);
-          depo.dosyaKaydet(d);
-        }
-        for (final t in u.durusmalar) {
-          if (!depo.dosyaDurusmalari(d.id).any((x) => x.tarih == t)) {
-            depo.durusmaKaydet(Durusma(id: yeniId(), dosyaId: d.id, tarih: t));
-          }
-        }
-        n++;
-        _durum('Dosya $n: ${d.baslik} açılıyor…');
-        Object? acildi;
-        try {
-          acildi = await w.callAsyncJavaScript(
-            _satirAcBetigi,
-            arguments: {'metin': s.metin, 'secici': _satirSecici},
-          );
-        } catch (_) {}
-        if (acildi != true) continue;
-        await _bekle(3000);
-        if (!mounted) return n;
-        await _evraklariCek(d);
-        // Listeye dön
-        if (await w.currentUrl() != listeAdresi && listeAdresi != null) {
-          if (await w.canGoBack()) await w.goBack();
-          await _bekle(2000);
+        final y = await s.indir(e.evrakId, uyapId);
+        final n = await t.kaydet(
+          d.id,
+          y.veri!,
+          ad: e.ad,
+          kaynakNo: e.kaynakNo,
+          tarih: e.tarih,
+          icerikTuru: y.icerikTuru,
+        );
+        if (n == null) {
+          _eksik.add('${d.baslik}: ${e.ad} (dosya türü tanınmadı)');
         } else {
-          for (var k = 0; k < 2; k++) {
-            try {
-              await w.callAsyncJavaScript(_kapatBetigi);
-            } catch (_) {}
-            await _bekle(1000);
+          yeni += n;
+        }
+      } on UyapHata catch (h) {
+        _eksik.add('${d.baslik}: ${e.ad}');
+        if (h.durdur) rethrow;
+      }
+    }
+    _yakalanan += yeni;
+    if (on.isEmpty) {
+      _rapor.add(
+        '${d.baslik}: UYAP\'ta ${l.length} evrak var; $yeni belge eklendi, '
+        '$vardi evrak zaten kayıtlıydı.',
+      );
+    }
+  }
+
+  /// Avukatın UYAP'taki bütün dosyaları; istenirse evraklarıyla.
+  Future<void> _dosyalariCek({
+    required bool evrak,
+    bool yalnizMevcut = false,
+  }) async {
+    final depo = context.depo;
+    final s = _servis;
+    final esler = <(UyapKayit, Dosya)>[];
+    var acik = 0, kapali = 0, eklenen = 0;
+    final ilkBelge = _yakalanan;
+    Object? hata;
+    try {
+      await s.dosyalar(
+        ilerleme: _durum,
+        eksik: _eksik,
+        geldi: (yeni) {
+          for (final k in yeni) {
+            k.acik ? acik++ : kapali++;
+            if (yalnizMevcut) {
+              final d = dosyaEslestir(k.esasNo, k.mahkeme, depo.dosyalar);
+              if (d != null && !d.arsiv) esler.add((k, d));
+            } else {
+              final r = uyapDosyasiKaydet(depo, k);
+              if (r.yeni) eklenen++;
+              esler.add((k, r.dosya));
+            }
+          }
+          if (!yalnizMevcut) depo.degisti();
+        },
+      );
+      _durum('Duruşmalar okunuyor…');
+      var durusma = 0;
+      for (final u in await s.durusmalar(eksik: _eksik)) {
+        final d = dosyaEslestir(u.no, u.mahkeme, depo.dosyalar, turler: false);
+        if (d == null) continue;
+        if (depo.dosyaDurusmalari(d.id).any((x) => x.tarih == u.tarih)) {
+          continue;
+        }
+        depo.durusmalar.add(
+          Durusma(id: yeniId(), dosyaId: d.id, tarih: u.tarih),
+        );
+        durusma++;
+      }
+      if (durusma > 0) depo.degisti();
+      _rapor.add('$durusma yeni duruşma eklendi.');
+      if (evrak) {
+        for (var i = 0; i < esler.length; i++) {
+          final (k, d) = esler[i];
+          try {
+            await _evraklariCek(
+              s,
+              d,
+              k.dosyaId,
+              on: 'Dosya ${i + 1} / ${esler.length} · ',
+            );
+          } on UyapHata catch (h) {
+            if (h.durdur) rethrow;
+            _eksik.add('${d.baslik}: evrak listesi');
           }
         }
       }
-      Object? ileri;
-      try {
-        ileri = await w.callAsyncJavaScript(_sonrakiSayfaBetigi);
-      } catch (_) {}
-      if (ileri != true) break;
-      await _bekle(3000);
+    } catch (e) {
+      hata = e;
     }
-    return n;
-  }
-
-  /// Vekili olunan tüm dosyalar: önce açık listedekiler, sonra her yargı
-  /// türü için sorgu yapılıp çıkan liste.
-  Future<void> _tumDosyalar() async {
-    final w = _w!;
-    final gorulen = <String>{};
-    var toplam = await _listedekiDosyalar(gorulen);
-    if (_iptal || !mounted) return;
-    for (final yargi in const [
-      'hukuk',
-      'ceza',
-      'idari',
-      'icra',
-      'satış',
-      'cbs',
-      'adli tıp',
-    ]) {
-      if (_iptal || !mounted) return;
-      _durum(
-        '${yargi[0].toUpperCase()}${yargi.substring(1)} dosyaları sorgulanıyor…',
-      );
-      try {
-        await w.callAsyncJavaScript(
-          _menuBetigi,
-          arguments: {
-            'kelimeler': [
-              'dosya sorgulama',
-              'dosya sorgu',
-              'dosyalarım',
-              'vekil olduğum dosyalar',
-            ],
-          },
-        );
-      } catch (_) {}
-      await _bekle(2500);
-      if (await _form('yargi', {'yargi': yargi}) != 'ok') continue;
-      await _bekle(1500);
-      if (await _form('sorgula', {}) != 'ok') continue;
-      await _bekle(4000);
-      toplam += await _listedekiDosyalar(gorulen);
-    }
-    if (toplam == 0) {
-      _sonUyari =
-          'UYAP\'ta dosya listesi bulunamadı. "Dosya Sorgulama" ekranında '
-          'dosyalarınızı listeleyip tekrar deneyin; olmazsa sayfa metnini '
-          'bana gönderin, ona göre düzeltirim.';
-    }
-  }
-
-  Future<String> _form(String adim, Map<String, Object?> a) async {
-    try {
-      final r = await _w!.callAsyncJavaScript(
-        _sorguFormuBetigi,
-        arguments: {'adim': adim, ...a},
-      );
-      return '$r';
-    } catch (_) {
-      return 'yok';
-    }
-  }
-
-  /// Uygulamadaki dosyaları UYAP'ta tek tek sorgulayıp evraklarını çeker.
-  Future<void> _otoSorgu() async {
-    final depo = context.depo;
-    final dosyalar = depo.dosyalar
-        .where((d) => !d.arsiv && !d.davasiz && esasParca(d.esasNo) != null)
-        .toList();
-    var basarisiz = 0;
-    var basarili = 0;
-    for (var i = 0; i < dosyalar.length && !_iptal && mounted; i++) {
-      final d = dosyalar[i];
-      final (yil, sira) = esasParca(d.esasNo)!;
-      _durum('Dosya ${i + 1} / ${dosyalar.length}: ${d.baslik} sorgulanıyor…');
-      try {
-        await _w!.callAsyncJavaScript(
-          _menuBetigi,
-          arguments: {
-            'kelimeler': [
-              'dosya sorgulama',
-              'dosya sorgu',
-              'dosya sorgulama işlemleri',
-            ],
-          },
-        );
-      } catch (_) {}
-      await _bekle(2500);
-      final a = {
-        'yargi': yargiTuru(d),
-        'mahkeme': d.mahkeme,
-        'yil': yil,
-        'sira': sira,
-      };
-      final y = await _form('yargi', a);
-      await _bekle(1500);
-      final m = await _form('mahkeme', a);
-      await _bekle(1500);
-      final e = await _form('esas', a);
-      if (e != 'ok') {
-        basarisiz++;
-        _sonUyari =
-            'UYAP sorgu formu doldurulamadı (yargı: $y, mahkeme: $m, esas: $e). '
-            'Dosyayı UYAP\'ta kendiniz açıp "Açık dosyanın evraklarını çek"i '
-            'kullanın ve sorgu sayfasının metnini bana gönderin.';
-        if (basarili == 0 && basarisiz >= 2) break;
-        continue;
-      }
-      await _form('sorgula', a);
-      await _bekle(3500);
-      if (await _form('sonuc', a) != 'ok') {
-        basarisiz++;
-        _sonUyari ??= '${d.baslik} UYAP sonuçlarında bulunamadı.';
-        if (basarili == 0 && basarisiz >= 2) break;
-        continue;
-      }
-      await _bekle(3000);
-      if (!mounted) return;
-      await _evraklariCek(d);
-      basarili++;
-    }
-    if (basarili == 0 && dosyalar.isEmpty) {
-      _sonUyari = 'Esas numarası olan dosya yok.';
-    }
+    _rapor.insert(
+      0,
+      acik + kapali == 0
+          ? 'UYAP dosya listesi boş geldi.'
+          : [
+              'UYAP\'ta $acik açık, $kapali kapalı dosya bulundu.',
+              if (yalnizMevcut)
+                '${esler.length} tanesi uygulamadaki dosyalarla eşleşti.'
+              else
+                '$eklenen yeni dosya eklendi, ${esler.length - eklenen} dosya '
+                    'zaten kayıtlıydı.',
+              if (evrak) '${_yakalanan - ilkBelge} yeni belge eklendi.',
+              'Savcılık (soruşturma) dosyaları bu listeye dahil değildir.',
+            ].join('\n'),
+    );
+    if (hata != null) throw hata;
   }
 
   Future<void> _bekle(int ms) async {
@@ -1138,7 +1042,7 @@ class _UetsEkraniState extends State<UetsEkrani> {
     }
   }
 
-  Future<List<({String metin, bool okunmamis})>> _satirlar({
+  Future<List<({String metin, bool okunmamis, String etiketli})>> _satirlar({
     String desen = r'\d{1,2}[./-]\d{1,2}[./-]\d{4}',
   }) async {
     try {
@@ -1149,7 +1053,11 @@ class _UetsEkraniState extends State<UetsEkrani> {
       final l = jsonDecode('$r') as List;
       return [
         for (final e in l)
-          (metin: '${e['metin']}', okunmamis: e['okunmamis'] == true),
+          (
+            metin: '${e['metin']}',
+            okunmamis: e['okunmamis'] == true,
+            etiketli: '${e['etiketli'] ?? e['metin']}',
+          ),
       ];
     } catch (_) {
       return const [];
@@ -1158,6 +1066,25 @@ class _UetsEkraniState extends State<UetsEkrani> {
 
   void _durum(String? m) {
     if (mounted) setState(() => _ilerleme = m);
+  }
+
+  /// Tebligatın belgelerini servisten indirir. Belge geldiyse (daha önce
+  /// kayıtlı olsa bile) true.
+  Future<bool> _servistenIndir(String id) async {
+    try {
+      final r = await _w!.callAsyncJavaScript(
+        _uetsIndirBetigi,
+        arguments: {'id': id},
+        timeout: const Duration(seconds: 90),
+      );
+      final l = jsonDecode('$r') as List;
+      for (final b in l) {
+        await _belge(base64Decode('${b['b64']}'), _adAyikla('${b['ad']}'));
+      }
+      return l.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Tebligatları tek tek açıp belgelerini indirir.
@@ -1190,12 +1117,22 @@ class _UetsEkraniState extends State<UetsEkrani> {
         if (!mounted) return;
         final veri = await _oku();
         if (!mounted) return;
-        t.liste = uetsCozumle('${veri['metin'] ?? ''}', context.depo.dosyalar);
+        t.liste = uetsCozumle(
+          satirlar.isEmpty
+              ? '${veri['metin'] ?? ''}'
+              : satirlar.map((s) => s.etiketli).join('\n'),
+          context.depo.dosyalar,
+        );
+        bool okunmamisMi(({String metin, bool okunmamis, String etiketli}) s) {
+          final o = satirinMesaji(s.metin, _mesajlar.values)?.okundu;
+          return o == null ? s.okunmamis : !o;
+        }
+
         final hedef = satirlar
             .where(
               (s) =>
                   !gorulen.contains(s.metin) &&
-                  (!yalnizOkunmamis || s.okunmamis),
+                  (!yalnizOkunmamis || okunmamisMi(s)),
             )
             .toList();
         bulunan += hedef.length;
@@ -1207,7 +1144,15 @@ class _UetsEkraniState extends State<UetsEkrani> {
           _durum('Tebligat $acilan / $bulunan açılıyor…');
           t
             ..yeniGrup()
-            ..aktif = uetsCozumle(s.metin, context.depo.dosyalar).firstOrNull;
+            ..aktif = uetsCozumle(
+              s.etiketli,
+              context.depo.dosyalar,
+            ).firstOrNull;
+          final mesaj = satirinMesaji(s.metin, _mesajlar.values);
+          t.servisTarihi = mesaj?.ulasma;
+          // Önce UETS'nin kendi servisinden indir; olmazsa sayfada aç
+          if (mesaj != null && await _servistenIndir(mesaj.id)) continue;
+          if (!mounted) return;
           Object? acildi;
           try {
             acildi = await w.callAsyncJavaScript(
@@ -1242,8 +1187,8 @@ class _UetsEkraniState extends State<UetsEkrani> {
             await _bekle(1200);
           }
         }
-        if (yalnizOkunmamis || _iptal) break;
-        // Tüm tebligatlar: sonraki sayfa
+        if (_iptal) break;
+        // Sonraki sayfa (açılmamışlar da sonraki sayfalarda olabilir)
         Object? ileri;
         try {
           ileri = await w.callAsyncJavaScript(_sonrakiSayfaBetigi);
@@ -1254,12 +1199,12 @@ class _UetsEkraniState extends State<UetsEkrani> {
         satirlar = await _satirlar();
         if (satirlar.every((s) => gorulen.contains(s.metin))) break;
       }
-      t.aktif = null;
+      t.yeniGrup();
       if (!mounted) return;
       final eklenen = _yakalanan - baslangic;
       final mesaj = acilan == 0
           ? (yalnizOkunmamis
-                ? 'Okunmamış tebligat bulunamadı. "Tüm tebligatlar"ı deneyin; '
+                ? 'Açılmamış tebligat bulunamadı. "Tümünü çek"i deneyin; '
                       'yine olmazsa böcek simgesiyle sayfa metnini bana gönderin.'
                 : 'Tebligat listesi bulunamadı. Tebligat listesinin açık '
                       'olduğu sayfada tekrar deneyin.')
@@ -1323,6 +1268,21 @@ class _UetsEkraniState extends State<UetsEkrani> {
             liste = uetsCozumle(metin, context.depo.dosyalar);
           }
         }
+        // Sütun başlıklarıyla okunan satırlar varsa tarih kesinleşir
+        final satirlar = await _satirlar();
+        if (!mounted) return;
+        if (satirlar.isNotEmpty) {
+          metin = [
+            for (final s in satirlar)
+              if (satirinMesaji(s.metin, _mesajlar.values)?.ulasma
+                  case final u?)
+                'Ulaşma tarihi: ${gunFmt(u)} · ${s.etiketli}'
+              else
+                s.etiketli,
+          ].join('\n');
+          liste = uetsCozumle(metin, context.depo.dosyalar);
+        }
+        _toplayici?.yeniGrup();
         _toplayici?.liste = liste;
         // Sayfadaki belge bağlantılarını indir
         final baglar = (veri['baglantilar'] as List?) ?? const [];
@@ -1460,13 +1420,112 @@ class _UetsEkraniState extends State<UetsEkrani> {
             _HataKutusu(_hata!, adres: widget.p.adres(), yenile: w.reload),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _calisiyor ? null : _cekSecimi,
-        icon: const Icon(Icons.download_done),
-        label: Text(widget.p.okuEtiketi),
+      // Düğmeler sayfanın altındaki içeriği örtmesin diye çubukta
+      bottomNavigationBar: UetsDugmeleri(
+        uets: widget.p.belgeYakala,
+        etiket: widget.p.okuEtiketi,
+        acilmamislar: _calisiyor
+            ? null
+            : () => _topluCek(yalnizOkunmamis: true),
+        tumu: _calisiyor ? null : () => _topluCek(yalnizOkunmamis: false),
+        diger: _calisiyor ? null : _cekSecimi,
       ),
     );
   }
+}
+
+/// Tarayıcının altındaki çekme düğmeleri.
+class UetsDugmeleri extends StatelessWidget {
+  final bool uets;
+  final String etiket;
+  final VoidCallback? acilmamislar, tumu, diger;
+  const UetsDugmeleri({
+    super.key,
+    required this.uets,
+    required this.etiket,
+    this.acilmamislar,
+    this.tumu,
+    this.diger,
+  });
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.all(8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        alignment: WrapAlignment.center,
+        children: uets
+            ? [
+                FilledButton.icon(
+                  onPressed: acilmamislar,
+                  icon: const Icon(Icons.mark_email_unread_outlined),
+                  label: const Text('Açılmamışları çek'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: tumu,
+                  icon: const Icon(Icons.all_inbox_outlined),
+                  label: const Text('Tümünü çek'),
+                ),
+                TextButton(onPressed: diger, child: const Text('Diğer')),
+              ]
+            : [
+                FilledButton.icon(
+                  onPressed: diger,
+                  icon: const Icon(Icons.download_done),
+                  label: Text(etiket),
+                ),
+              ],
+      ),
+    ),
+  );
+}
+
+/// "Hangi tebligatlar çekilsin?" seçenekleri.
+class UetsSecenekleri extends StatelessWidget {
+  const UetsSecenekleri({super.key});
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const ListTile(
+            title: Text(
+              'Hangi tebligatlar çekilsin?',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              'Çekilen tebligat UETS\'de açılmış (okunmuş) görünür. Tebliğ '
+              'tarihi bundan etkilenmez: ulaştığı günü izleyen 5. günün '
+              'sonudur (Tebligat Kanunu m.7/a).',
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.mark_email_unread_outlined),
+            title: const Text('Açılmamışları çek'),
+            subtitle: const Text('Yalnız henüz açmadığınız tebligatlar'),
+            onTap: () => Navigator.pop(context, 'okunmamis'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.all_inbox_outlined),
+            title: const Text('Tümünü çek'),
+            subtitle: const Text(
+              'Daha önce çekilenler tekrar eklenmez, tarihleri yeniden '
+              'kontrol edilir',
+            ),
+            onTap: () => Navigator.pop(context, 'tum'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.list_alt),
+            title: const Text('Yalnız listeyi oku'),
+            subtitle: const Text('Tebligatları açmadan tarihleri al'),
+            onTap: () => Navigator.pop(context, 'liste'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _UetsMasaustu extends StatelessWidget {
@@ -1629,6 +1688,7 @@ class _UetsSonucEkraniState extends State<UetsSonucEkrani> {
               baslik(t.dosyaId)
             else if (t.esasNo != null)
               '${t.esasNo} (dosya bulunamadı)',
+            if (t.belirsiz) 'Satırda birden çok tarih var, kontrol edin',
           ].join('\n'),
         ),
         isThreeLine: true,

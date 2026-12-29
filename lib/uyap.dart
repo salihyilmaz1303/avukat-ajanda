@@ -40,8 +40,9 @@ String _kucuk(String s) =>
 /// Mahkeme adlarını kabaca karşılaştırmak için sadeleştirir.
 String _mahkemeAnahtar(String m) =>
     _kucuk(m)
-        .replaceAll(RegExp(r'[^a-zçğıöşü0-9]'), '')
-        .replaceAll('mahkemesi', '');
+        .replaceAll('müdürlüğü', 'dairesi')
+        .replaceAll('mahkemesi', '')
+        .replaceAll(RegExp(r'[^a-zçğıöşü0-9]'), '');
 
 List<UyapDosya> uyapCozumle(String metin, List<Dosya> dosyalar) {
   final satirlar = metin
@@ -91,19 +92,44 @@ List<UyapDosya> uyapCozumle(String metin, List<Dosya> dosyalar) {
   return sonuc.values.toList();
 }
 
-String? _eslestir(String esas, String mahkeme, List<Dosya> dosyalar) {
-  final adaylar = dosyalar.where((d) => esasAnahtar(d.esasNo) == esas).toList();
-  if (adaylar.length <= 1 || mahkeme.isEmpty) return adaylar.firstOrNull?.id;
+/// Esas dışındaki numaralar (talimat, değişik iş) ayrı dosyalardır.
+String _noTuru(String esasNo) {
+  final k = _kucuk(esasNo);
+  if (k.contains('tal')) return 'talimat';
+  if (RegExp(r'd\.?\s*iş|değişik').hasMatch(k)) return 'değişik iş';
+  return 'esas';
+}
+
+String? _eslestir(String esas, String mahkeme, List<Dosya> dosyalar) =>
+    dosyaEslestir(esas, mahkeme, dosyalar, turler: false)?.id;
+
+/// Aynı esas no'lu dosyalardan mahkemesi de tutanı bulur. Başka mahkemenin
+/// aynı numaralı dosyası eşleşme sayılmaz (yoksa yeni dosya hiç eklenmez).
+Dosya? dosyaEslestir(
+  String esasNo,
+  String mahkeme,
+  List<Dosya> dosyalar, {
+  bool turler = true,
+}) {
+  final esas = esasAnahtar(esasNo);
+  if (esas == null) return null;
+  final adaylar = dosyalar
+      .where(
+        (d) =>
+            esasAnahtar(d.esasNo) == esas &&
+            (!turler || _noTuru(d.esasNo) == _noTuru(esasNo)),
+      )
+      .toList();
   final mk = _mahkemeAnahtar(mahkeme);
-  return (adaylar
-              .where(
-                (d) =>
-                    _mahkemeAnahtar(d.mahkeme).contains(mk) ||
-                    mk.contains(_mahkemeAnahtar(d.mahkeme)),
-              )
-              .firstOrNull ??
-          adaylar.first)
-      .id;
+  if (mk.isEmpty) return adaylar.length == 1 ? adaylar.first : null;
+  for (final d in adaylar) {
+    if (_mahkemeAnahtar(d.mahkeme) == mk) return d;
+  }
+  final benzer = adaylar.where((d) {
+    final k = _mahkemeAnahtar(d.mahkeme);
+    return k.isEmpty || k.contains(mk) || mk.contains(k);
+  }).toList();
+  return benzer.length == 1 ? benzer.first : null;
 }
 
 /// Metindeki saatli tarihler (duruşma olabilecekler), tekrarsız.
