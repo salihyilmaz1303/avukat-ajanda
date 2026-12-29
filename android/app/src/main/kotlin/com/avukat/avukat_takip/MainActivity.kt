@@ -3,8 +3,14 @@ package com.avukat.avukat_takip
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -14,6 +20,61 @@ class MainActivity : FlutterFragmentActivity() {
     private val kanal = "avukat_ajanda/sms"
     private val izinKodu = 4711
     private var bekleyenIzin: MethodChannel.Result? = null
+    private var bekleyenSecim: MethodChannel.Result? = null
+
+    private val secici =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+            try {
+                secimBitti(
+                    Identity.getAuthorizationClient(this)
+                        .getAuthorizationResultFromIntent(r.data),
+                )
+            } catch (e: Exception) {
+                bekleyenSecim?.error("google", e.message, null)
+                bekleyenSecim = null
+            }
+        }
+
+    private fun secimBitti(s: AuthorizationResult) {
+        bekleyenSecim?.success(s.tokenResponseParams?.getString("picked_file_ids"))
+        bekleyenSecim = null
+    }
+
+    /// Google'ın dosya seçim sayfası: yalnız ofisin paylaştığı dosyalar.
+    private fun dosyaSec(dosyalar: String, sonuc: MethodChannel.Result) {
+        bekleyenSecim?.error("google", "Yeni bir seçim başlatıldı", null)
+        bekleyenSecim = sonuc
+        val istek = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.file")))
+            .setOptOutIncludingGrantedScopes(true)
+            .setPrompt(
+                AuthorizationRequest.Prompt.CONSENT or
+                    AuthorizationRequest.Prompt.SELECT_ACCOUNT,
+            )
+            .addResourceParameter(
+                AuthorizationRequest.ResourceParameter.PICKER_OAUTH_TRIGGER, "true",
+            )
+            .addResourceParameter(
+                AuthorizationRequest.ResourceParameter.PICKER_ALLOW_MULTIPLE, "true",
+            )
+            .addResourceParameter(
+                AuthorizationRequest.ResourceParameter.PICKER_FILE_IDS, dosyalar,
+            )
+            .build()
+        Identity.getAuthorizationClient(this).authorize(istek)
+            .addOnSuccessListener { s ->
+                val bekleyen = s.pendingIntent
+                if (s.hasResolution() && bekleyen != null) {
+                    secici.launch(IntentSenderRequest.Builder(bekleyen.intentSender).build())
+                } else {
+                    secimBitti(s)
+                }
+            }
+            .addOnFailureListener { e ->
+                bekleyenSecim?.error("google", e.message, null)
+                bekleyenSecim = null
+            }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -22,6 +83,14 @@ class MainActivity : FlutterFragmentActivity() {
                 if (call.method == "guncelle") {
                     AjandaWidget.hepsiniGuncelle(this)
                     result.success(true)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "avukat_ajanda/google")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "dosyaSec") {
+                    dosyaSec(call.argument<String>("dosyalar") ?: "", result)
                 } else {
                     result.notImplemented()
                 }

@@ -8,9 +8,34 @@ import 'package:path_provider/path_provider.dart';
 class BelgeDeposu {
   static bool get destekleniyor => !kIsWeb;
 
+  /// Ofis belgeleri bireysel belgelerden ayrı klasörde durur.
+  static String klasorAdi = 'belgeler';
+
+  /// Belge bu cihazda yoksa ofisin Drive'ından getirir (yönetici).
+  static Future<Uint8List?> Function(String dosyaAdi)? uzaktanGetir;
+
+  /// Belge indirilemiyorsa bağlantısını açar (çalışan). Açtıysa true döner.
+  static Future<bool> Function(String dosyaAdi)? uzaktanAc;
+
+  static Future<bool> _getir(String dosyaAdi) async {
+    try {
+      final v = await uzaktanGetir?.call(dosyaAdi);
+      if (v == null) return false;
+      await yaz(dosyaAdi, v);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> klasoruSil() async {
+    final d = await _klasor();
+    if (await d.exists()) await d.delete(recursive: true);
+  }
+
   static Future<Directory> _klasor() async {
     final kok = await getApplicationSupportDirectory();
-    final d = Directory('${kok.path}${Platform.pathSeparator}belgeler');
+    final d = Directory('${kok.path}${Platform.pathSeparator}$klasorAdi');
     if (!await d.exists()) await d.create(recursive: true);
     return d;
   }
@@ -24,7 +49,7 @@ class BelgeDeposu {
 
   static Future<Uint8List?> oku(String dosyaAdi) async {
     final f = File(await yol(dosyaAdi));
-    if (!await f.exists()) return null;
+    if (!await f.exists() && !await _getir(dosyaAdi)) return null;
     return f.readAsBytes();
   }
 
@@ -41,7 +66,10 @@ class BelgeDeposu {
   /// Cihazın varsayılan PDF görüntüleyicisiyle açar. Hata mesajı döner.
   static Future<String?> ac(String dosyaAdi) async {
     final p = await yol(dosyaAdi);
-    if (!await File(p).exists()) return 'Dosya bu cihazda bulunamadı.';
+    if (!await File(p).exists() && !await _getir(dosyaAdi)) {
+      if (await uzaktanAc?.call(dosyaAdi) ?? false) return null;
+      return 'Dosya bu cihazda bulunamadı.';
+    }
     final r = await OpenFilex.open(p);
     if (r.type == ResultType.done) return null;
     if (r.type == ResultType.noAppToOpen) {

@@ -6,13 +6,16 @@ import 'package:material_ui/material_ui.dart';
 import '../bildirim.dart';
 import '../esitleme/esitleyici.dart';
 import '../guncelleme.dart';
+import '../ofis/ofis.dart';
 import '../ortak.dart';
 import '../oto_yedek.dart';
 import '../tarih.dart';
 import '../tema.dart';
 import 'ayar_bolumleri.dart';
 import 'kisiler.dart';
+import 'ofis/ofis_ayarlari.dart';
 import 'tercih_ekranlari.dart';
+import 'yapilacaklar.dart';
 import 'yedekler_ekrani.dart';
 
 class AyarlarEkrani extends StatelessWidget {
@@ -67,6 +70,7 @@ class AyarlarEkrani extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final depo = context.depo;
+    final kurumsal = Ofis.ornek.kurumsal;
     return Scaffold(
       appBar: AppBar(title: const Text('Ayarlar')),
       body: ListView(
@@ -79,6 +83,16 @@ class AyarlarEkrani extends StatelessWidget {
                 context,
               ).push(MaterialPageRoute(builder: (_) => const KisilerEkrani())),
             ),
+          if (!context.genis && kurumsal)
+            ListTile(
+              leading: const Icon(Icons.checklist_outlined),
+              title: const Text('Yapılacaklar / Süreler'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const YapilacaklarEkrani()),
+              ),
+            ),
+          const BolumBasligi('Kullanım türü'),
+          const KullanimAyarlari(),
           const BolumBasligi('Güncelleme'),
           const _GuncellemeAyari(),
           const BolumBasligi('Bildirimler'),
@@ -93,77 +107,81 @@ class AyarlarEkrani extends StatelessWidget {
           const UyapAyarlari(),
           const BolumBasligi('Yardım'),
           const YardimAyarlari(),
-          const BolumBasligi('Eşitleme'),
-          const _EsitlemeAyari(),
-          const BolumBasligi('Yedek'),
-          ListTile(
-            leading: const Icon(Icons.download_outlined),
-            title: const Text('Yedeği dosyaya kaydet'),
-            subtitle: const Text(
-              'Dosya, duruşma, süre, masraf ve kişiler tek dosyada (yüklenen PDF belgeler hariç)',
-            ),
-            onTap: () => _yedekAl(context),
-          ),
-          ListTile(
-            leading: const Icon(Icons.upload_outlined),
-            title: const Text('Yedekten geri yükle'),
-            subtitle: const Text(
-              'Başka cihazdaki yedeği buraya aktarmak için de kullanılabilir',
-            ),
-            onTap: () => _geriYukle(context),
-          ),
-          if (OtoYedek.destekleniyor)
+          // Yedek, geri yükleme ve silme yalnız bireysel veri içindir; ofis
+          // verisi yöneticinin Drive'ında durur.
+          if (!kurumsal) ...[
+            const BolumBasligi('Eşitleme'),
+            const _EsitlemeAyari(),
+            const BolumBasligi('Yedek'),
             ListTile(
-              leading: const Icon(Icons.history),
-              title: const Text('Otomatik yedekler'),
+              leading: const Icon(Icons.download_outlined),
+              title: const Text('Yedeği dosyaya kaydet'),
               subtitle: const Text(
-                'Her gün ve her güncellemeden önce alınır; buradan geri dönebilirsiniz',
+                'Dosya, duruşma, süre, masraf ve kişiler tek dosyada (yüklenen PDF belgeler hariç)',
               ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const OtoYedeklerEkrani()),
+              onTap: () => _yedekAl(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.upload_outlined),
+              title: const Text('Yedekten geri yükle'),
+              subtitle: const Text(
+                'Başka cihazdaki yedeği buraya aktarmak için de kullanılabilir',
               ),
+              onTap: () => _geriYukle(context),
             ),
-          const BolumBasligi('Veri'),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: Text(
-              '${depo.dosyalar.length} dosya, ${depo.durusmalar.length} duruşma, '
-              '${depo.isler.length} iş, ${depo.kisiler.length} kişi',
+            if (OtoYedek.destekleniyor)
+              ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('Otomatik yedekler'),
+                subtitle: const Text(
+                  'Her gün ve her güncellemeden önce alınır; buradan geri dönebilirsiniz',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const OtoYedeklerEkrani()),
+                ),
+              ),
+            const BolumBasligi('Veri'),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(
+                '${depo.dosyalar.length} dosya, ${depo.durusmalar.length} duruşma, '
+                '${depo.isler.length} iş, ${depo.kisiler.length} kişi',
+              ),
+              subtitle: depo.sonKayit == null
+                  ? null
+                  : Text('Son kayıt: ${gunSaatFmt(depo.sonKayit!)}'),
             ),
-            subtitle: depo.sonKayit == null
-                ? null
-                : Text('Son kayıt: ${gunSaatFmt(depo.sonKayit!)}'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.science_outlined),
-            title: const Text('Örnek verileri ekle'),
-            onTap: () {
-              depo.ornekVeriYukle();
-              _mesaj(context, 'Örnek veriler eklendi.');
-            },
-          ),
-          ListTile(
-            leading: const Icon(
-              Icons.delete_forever_outlined,
-              color: sureRengi,
+            ListTile(
+              leading: const Icon(Icons.science_outlined),
+              title: const Text('Örnek verileri ekle'),
+              onTap: () {
+                depo.ornekVeriYukle();
+                _mesaj(context, 'Örnek veriler eklendi.');
+              },
             ),
-            title: const Text(
-              'Tüm verileri sil',
-              style: TextStyle(color: sureRengi),
+            ListTile(
+              leading: const Icon(
+                Icons.delete_forever_outlined,
+                color: sureRengi,
+              ),
+              title: const Text(
+                'Tüm verileri sil',
+                style: TextStyle(color: sureRengi),
+              ),
+              onTap: () async {
+                if (await onayla(
+                      context,
+                      'Bu cihazdaki tüm dosya, duruşma, iş ve kişiler silinecek. Emin misiniz?',
+                    ) &&
+                    context.mounted) {
+                  await OtoYedek.al(depo, 'geri-yukleme-oncesi');
+                  depo.hepsiniSil();
+                  if (context.mounted) _mesaj(context, 'Tüm veriler silindi.');
+                }
+              },
             ),
-            onTap: () async {
-              if (await onayla(
-                    context,
-                    'Bu cihazdaki tüm dosya, duruşma, iş ve kişiler silinecek. Emin misiniz?',
-                  ) &&
-                  context.mounted) {
-                await OtoYedek.al(depo, 'geri-yukleme-oncesi');
-                depo.hepsiniSil();
-                if (context.mounted) _mesaj(context, 'Tüm veriler silindi.');
-              }
-            },
-          ),
+          ],
           const BolumBasligi('Hakkında'),
           ListTile(
             leading: const Icon(Icons.favorite_outline, color: Renkler.pembe),

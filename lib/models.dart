@@ -205,6 +205,7 @@ class Belge {
   // (tebligat + üst yazı) aynı gruptadır; bağlı süre kaydı.
   String? tebligatGrubu;
   String? isId;
+  String? uzakId; // ofis: yöneticinin Drive'ındaki dosya
 
   Belge({
     required this.id,
@@ -216,6 +217,7 @@ class Belge {
     this.boyut = 0,
     this.tebligatGrubu,
     this.isId,
+    this.uzakId,
   });
 
   /// Dosyaya bağlanmamış belge (dosyaId boş).
@@ -231,6 +233,7 @@ class Belge {
     'boyut': boyut,
     if (tebligatGrubu != null) 'tebligatGrubu': tebligatGrubu,
     if (isId != null) 'isId': isId,
+    if (uzakId != null) 'uzakId': uzakId,
   };
 
   factory Belge.fromJson(Map<String, dynamic> j) => Belge(
@@ -243,6 +246,7 @@ class Belge {
     boyut: j['boyut'] ?? 0,
     tebligatGrubu: j['tebligatGrubu'],
     isId: j['isId'],
+    uzakId: j['uzakId'],
   );
 }
 

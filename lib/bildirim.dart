@@ -7,6 +7,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'models.dart';
+import 'ofis/veri.dart' show OfisBildirimi;
 import 'store.dart';
 import 'tarih.dart';
 import 'tercihler.dart';
@@ -334,6 +335,30 @@ class Bildirimler {
             '${i.baslik}${i.tebligTarihi == null ? '' : ' · tebliğ ${gunFmt(i.tebligTarihi!)}'}',
         notificationDetails: _detay,
         payload: 'is:${i.id}',
+      );
+    }
+  }
+
+  /// Ofiste yöneticiye ya da çalışana yeni düşenler.
+  Future<void> ofisBildirimi(List<OfisBildirimi> l) async {
+    if (!_hazir || !await acikMi()) return;
+    var id = 3000;
+    for (final b in l.take(4)) {
+      await _eklenti.show(
+        id: id++,
+        title: 'Avukat Ajanda · Ofis',
+        body: b.metin,
+        notificationDetails: _detay,
+        payload: 'ofis:${b.id}',
+      );
+    }
+    if (l.length > 4) {
+      await _eklenti.show(
+        id: id++,
+        title: 'Avukat Ajanda · Ofis',
+        body: '${l.length - 4} bildirim daha var',
+        notificationDetails: _detay,
+        payload: 'ofis:',
       );
     }
   }

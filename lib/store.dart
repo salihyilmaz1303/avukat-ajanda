@@ -8,7 +8,7 @@ import 'belge_deposu.dart';
 import 'models.dart';
 import 'tarih.dart';
 
-const _anahtar = 'avukat_ajanda_veri_v1';
+const _bireyselAnahtar = 'avukat_ajanda_veri_v1';
 const _uuid = Uuid();
 String yeniId() => _uuid.v4();
 
@@ -27,6 +27,19 @@ class Depo extends ChangeNotifier {
   DateTime? sonKayit;
 
   SharedPreferences? _prefs;
+  String _anahtar = _bireyselAnahtar;
+
+  /// Ofiste çalışan (yönetici olmayan) için false: ücret anlaşması ve
+  /// tahsilatlar gösterilmez, dosya silinemez.
+  bool tamYetki = true;
+
+  /// Ofis verisi bireysel veriden ayrı bir yerde durur. [alan] null ise
+  /// bireysel veri açılır.
+  Future<void> alanAc(String? alan) async {
+    _prefs ??= await SharedPreferences.getInstance();
+    _anahtar = alan == null ? _bireyselAnahtar : 'ofis_veri_$alan';
+    jsondanYukle(_prefs!.getString(_anahtar) ?? '{}', kaydet: false);
+  }
 
   Future<void> yukle() async {
     _prefs = await SharedPreferences.getInstance();
@@ -120,6 +133,17 @@ class Depo extends ChangeNotifier {
   }
 
   void degisti() => _kaydet();
+
+  /// Eşitleme, form açıkken listeyi yenilemiş olabilir: aynı kimlikli eski
+  /// nesnenin yerine formdaki konur ki düzenleme kaybolmasın.
+  void _koy<T>(List<T> liste, T yeni, String Function(T) kimlik) {
+    final i = liste.indexWhere((x) => kimlik(x) == kimlik(yeni));
+    if (i < 0) {
+      liste.add(yeni);
+    } else {
+      liste[i] = yeni;
+    }
+  }
 
   // ---- Sorgular ----
   Dosya? dosya(String? id) =>
@@ -229,7 +253,7 @@ class Depo extends ChangeNotifier {
         );
 
   void belgeKaydet(Belge b) {
-    if (!belgeler.any((x) => x.id == b.id)) belgeler.add(b);
+    _koy(belgeler, b, (x) => x.id);
     _kaydet();
   }
 
@@ -246,7 +270,7 @@ class Depo extends ChangeNotifier {
 
   // ---- Müvekkil görüşmeleri ----
   void gorusmeKaydet(Gorusme g) {
-    if (!gorusmeler.any((x) => x.id == g.id)) gorusmeler.add(g);
+    _koy(gorusmeler, g, (x) => x.id);
     _kaydet();
   }
 
@@ -278,7 +302,7 @@ class Depo extends ChangeNotifier {
   }
 
   void sablonKaydet(GorusmeSablonu s) {
-    if (!gorusmeSablonlari.any((x) => x.id == s.id)) gorusmeSablonlari.add(s);
+    _koy(gorusmeSablonlari, s, (x) => x.id);
     _kaydet();
   }
 
@@ -293,7 +317,7 @@ class Depo extends ChangeNotifier {
         ..sort((a, b) => b.tarih.compareTo(a.tarih));
 
   void masrafKaydet(Masraf m) {
-    if (!masraflar.any((x) => x.id == m.id)) masraflar.add(m);
+    _koy(masraflar, m, (x) => x.id);
     _kaydet();
   }
 
@@ -303,7 +327,7 @@ class Depo extends ChangeNotifier {
   }
 
   void tahsilatKaydet(Tahsilat t) {
-    if (!tahsilatlar.any((x) => x.id == t.id)) tahsilatlar.add(t);
+    _koy(tahsilatlar, t, (x) => x.id);
     _kaydet();
   }
 
@@ -313,7 +337,7 @@ class Depo extends ChangeNotifier {
   }
 
   void dosyaKaydet(Dosya d) {
-    if (!dosyalar.any((x) => x.id == d.id)) dosyalar.add(d);
+    _koy(dosyalar, d, (x) => x.id);
     _kaydet();
   }
 
@@ -335,7 +359,7 @@ class Depo extends ChangeNotifier {
   }
 
   void durusmaKaydet(Durusma d) {
-    if (!durusmalar.any((x) => x.id == d.id)) durusmalar.add(d);
+    _koy(durusmalar, d, (x) => x.id);
     _kaydet();
   }
 
@@ -345,7 +369,7 @@ class Depo extends ChangeNotifier {
   }
 
   void isKaydet(Is i) {
-    if (!isler.any((x) => x.id == i.id)) isler.add(i);
+    _koy(isler, i, (x) => x.id);
     _kaydet();
   }
 
@@ -355,7 +379,7 @@ class Depo extends ChangeNotifier {
   }
 
   void kisiKaydet(Kisi k) {
-    if (!kisiler.any((x) => x.id == k.id)) kisiler.add(k);
+    _koy(kisiler, k, (x) => x.id);
     _kaydet();
   }
 
@@ -373,7 +397,7 @@ class Depo extends ChangeNotifier {
   }
 
   void notKaydet(Not n) {
-    if (!notlar.any((x) => x.id == n.id)) notlar.add(n);
+    _koy(notlar, n, (x) => x.id);
     _kaydet();
   }
 

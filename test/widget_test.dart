@@ -218,6 +218,11 @@ void main() {
       await ac(tester, boyut);
       await tester.tap(find.text(boyut.width < 800 ? 'Diğer' : 'Ayarlar').last);
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Yazı boyutu'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Yazı boyutu'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Avukat Ajanda hakkında'),
