@@ -1,0 +1,76 @@
+name: Google Play paketi
+
+# Play Console'a yüklenecek imzalı .aab dosyasını derler. Herkese sürüm
+# yayınlamaz: paket, yalnız depoya yazma izni olanların gördüğü taslak sürüme
+# konur ve uygulama içi güncellemeye düşmez.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/project-thread-2htwwv"]
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: "3.50.2"
+
+jobs:
+  paket:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[play]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter test --dart-define=PLAY=true test/play_test.dart
+      - name: İmza anahtarını hazırla
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "İmza anahtarı yok"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
+          cat > android/key.properties <<PROPS
+          storeFile=upload.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=avukat
+          PROPS
+      # Sürüm kodu GitHub sürümlerinden büyük: mevcut kurulumun üzerine geçer.
+      - run: flutter build appbundle --release --dart-define=PLAY=true --build-name=0.3.${{ github.run_number }} --build-number=$((100000 + ${{ github.run_number }}))
+      - name: Paketi Play kurallarına göre denetle
+        run: |
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          curl -sSfL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar bundletool.jar validate --bundle=$AAB > /dev/null
+          java -jar bundletool.jar dump manifest --bundle=$AAB > bildirim.xml
+          grep -oE '(package|versionCode|versionName|targetSdkVersion|minSdkVersion)="[^"]*"' bildirim.xml | sort -u
+          grep -o 'android.permission[A-Z_.]*' bildirim.xml | sort -u
+          if grep -E 'permission\.(READ_SMS|REQUEST_INSTALL_PACKAGES|READ_MEDIA_|READ_EXTERNAL_STORAGE)' bildirim.xml; then
+            echo "::error::Play'de kısıtlı izin pakette kalmış"; exit 1
+          fi
+          grep -q 'targetSdkVersion="3[6-9]"' bildirim.xml
+          keytool -printcert -jarfile $AAB | grep -E 'SHA1|SHA256:'
+          # 64 bit kitaplıklar 16 KB bellek sayfasını desteklemeli
+          mkdir so && unzip -qo $AAB 'base/lib/*' -d so
+          for f in $(find so -name '*.so' -path '*64*'); do
+            readelf -lW $f | awk -v f=$f '/LOAD/ && strtonum($NF) < 16384 {print "::error::16 KB uyumsuz " f; k=1} END {exit k}'
+          done
+          cp $AAB AvukatAjanda-Play.aab
+      - name: Taslak sürüme ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "play-${{ github.run_number }}" --draft \
+            --title "Google Play paketi ${{ github.run_number }}" \
+            --notes "Play Console'a yüklenecek paket." AvukatAjanda-Play.aab

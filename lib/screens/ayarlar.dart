@@ -8,6 +8,7 @@ import '../esitleme/esitleyici.dart';
 import '../guncelleme.dart';
 import '../ortak.dart';
 import '../oto_yedek.dart';
+import '../surum.dart';
 import '../tarih.dart';
 import '../tema.dart';
 import 'ayar_bolumleri.dart';
@@ -79,8 +80,10 @@ class AyarlarEkrani extends StatelessWidget {
                 context,
               ).push(MaterialPageRoute(builder: (_) => const KisilerEkrani())),
             ),
-          const BolumBasligi('Güncelleme'),
-          const _GuncellemeAyari(),
+          if (!playSurumu) ...[
+            const BolumBasligi('Güncelleme'),
+            const _GuncellemeAyari(),
+          ],
           const BolumBasligi('Bildirimler'),
           const _BildirimAyari(),
           const BolumBasligi('Görünüm'),
